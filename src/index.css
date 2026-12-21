@@ -87,12 +87,12 @@
     font-family: "Barlow", sans-serif;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: "Orbitron", sans-serif;
-    font-weight: 400;
-    letter-spacing: 0.15em;
+    font-family: "Barlow Condensed", "Barlow", sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
   html, body, #root {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
 }
   #root {
@@ -240,4 +240,23 @@
 /* Product images: softer look on dark theme */
 .product-img {
   filter: brightness(1.05) contrast(1.02);
+}
+
+/* Phase 2 — premium storefront system (original identity) */
+@layer components {
+.font-display { font-family: "Barlow Condensed", "Barlow", sans-serif; }
+.eyebrow {
+  font-family: "Barlow", sans-serif;
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.28em; color: #c2202f;
+}
+.btn-store {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  font-family: "Barlow", sans-serif; font-size: 13px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.14em;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+  cursor: pointer;
+}
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 }
