@@ -1,18 +1,12 @@
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useSearchParams } from "react-router";
-import {
-  Search,
-  Package,
-  X,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import { Search, Package, X } from "lucide-react";
 import ProductDetail from "@/components/ProductDetail";
-import PriceAndBuy from "@/components/PriceAndBuy";
+import ProductCard from "@/components/ProductCard";
 
 // Categories displayed on the catalogue page.
 const sectionCategories = [
@@ -59,6 +53,7 @@ type Product = {
   price?: string;
   mrp?: string;
   longDescription?: string;
+  shortDescription?: string;
   expiryDate?: string | null;
 };
 
@@ -200,13 +195,17 @@ function toProduct(row: KeepProductRow): Product {
   // Both the admin availability flag and actual stock must permit purchase.
   const inStock = row.in_stock === true && stockQuantity > 0;
 
+  const cleanDisplayText = (value: string | null | undefined) =>
+    (value ?? "").replace(/_x000d_/gi, " ").replace(/\s+/g, " ").trim();
+
   return {
     id: String(row.productID),
-    name: row.productName ?? "",
-    brand: row.brandName ?? "",
+    name: cleanDisplayText(row.productName),
+    brand: cleanDisplayText(row.brandName),
     category: getDisplayCategory(row),
     description: row.description ?? row.shortDescription ?? "",
     longDescription: row.longDescription ?? "",
+    shortDescription: row.shortDescription ?? "",
     sku: row.sku ?? "",
     inStock,
     stockQuantity,
@@ -220,246 +219,68 @@ function toProduct(row: KeepProductRow): Product {
     featured: row.featured ?? false,
     price: row["100475-The Diet Store-Price"] ?? undefined,
     mrp: row["100475-The Diet Store-MRP"] ?? undefined,
-    weight: row.weight ?? null,
-servings: row.servings ?? null,
+    weight: row.weight ?? undefined,
+servings: row.servings ?? undefined,
 expiryDate: row.expiry_date ?? null,
   };
 }
 
-// Product category horizontal carousel.
-function CategorySection({
-  title,
-  products,
-  onSelectProduct,
-}: {
-  title: string;
-  products: Product[];
-  onSelectProduct: (product: Product) => void;
-}) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  const scroll = (dir: "left" | "right") => {
-    if (!scrollRef.current) return;
-
-    scrollRef.current.scrollBy({
-      left: dir === "left" ? -320 : 320,
-      behavior: "smooth",
-    });
-  };
-
-  if (products.length === 0) return null;
-
-  return (
-    <section className="mb-12">
-      {/* Section header */}
-      <div className="flex items-center justify-between mb-5 px-1">
-        <div className="flex items-center gap-4">
-          <h2 className="font-['Orbitron'] text-xl sm:text-2xl font-normal tracking-[0.15em] uppercase text-white">
-            {title}
-          </h2>
-
-          <span className="text-sm text-[#999999]">
-            {products.length} product
-            {products.length !== 1 ? "s" : ""}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => scroll("left")}
-            aria-label={`Scroll ${title} left`}
-            className="w-9 h-9 border border-[#2b2a27] flex items-center justify-center hover:border-[#c2202f] hover:text-[#c2202f] transition-all cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => scroll("right")}
-            aria-label={`Scroll ${title} right`}
-            className="w-9 h-9 border border-[#2b2a27] flex items-center justify-center hover:border-[#c2202f] hover:text-[#c2202f] transition-all cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Horizontal product list */}
-      <div
-        ref={scrollRef}
-        className="flex gap-4 overflow-x-auto scrollbar-hide pb-2"
-        style={{ scrollSnapType: "x mandatory" }}
-      >
-        {products.map((product) => (
-          <div
-            key={product.id}
-            className={`flex-shrink-0 w-[220px] sm:w-[240px] group ${
-              !product.inStock ? "opacity-60 grayscale" : ""
-            }`}
-            style={{ scrollSnapAlign: "start" }}
-          >
-            {/* Product image */}
-            <div
-              onClick={() => onSelectProduct(product)}
-              className="relative aspect-square overflow-hidden mb-3 cursor-pointer group-hover:scale-[1.02] transition-transform duration-500"
-            >
-              {product.imageUrl ? (
-                <img
-                  src={product.imageUrl}
-                  alt={product.name}
-                  loading="lazy"
-                  className="w-full h-full object-contain p-2 product-img"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <Package className="h-14 w-14 text-[#333]" />
-                </div>
-              )}
-
-              {/* Sold out badge */}
-              {!product.inStock && (
-                <div className="absolute top-3 left-3">
-                  <span className="bg-[#c2202f] text-white text-[10px] font-bold px-2 py-1 uppercase tracking-wider font-['Orbitron']">
-                    Sold out
-                  </span>
-                </div>
-              )}
-
-              {/* Quick view */}
-              <div className="absolute inset-x-0 bottom-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectProduct(product);
-                  }}
-                  className="w-full bg-[#c2202f] text-white py-2.5 font-['Orbitron'] text-sm tracking-wider uppercase cursor-pointer hover:bg-[#de3746] transition-colors"
-                >
-                  Quick view
-                </button>
-              </div>
-            </div>
-
-            {/* Brand */}
-            <p className="text-[10px] text-[#c2202f] font-medium uppercase tracking-wider mb-1">
-              {product.brand}
-            </p>
-
-            {/* Product name */}
-            <h3
-              onClick={() => onSelectProduct(product)}
-              className="font-['Orbitron'] text-xs font-normal tracking-[0.15em] uppercase text-white mb-1 line-clamp-2 cursor-pointer hover:text-[#c2202f] transition-colors"
-            >
-              {product.name}
-            </h3>
-
-            {/* Description */}
-            <p className="text-[11px] text-[#999999] leading-relaxed mb-2 line-clamp-2">
-              {product.description}
-            </p>
-
-            {/* Price and buy */}
-            <PriceAndBuy
-              product={{
-                ...product,
-                productId: product.id,
-                stockQuantity: product.stockQuantity,
-              }}
-            />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function Dashboard() {
-  const [selectedProduct, setSelectedProduct] =
-    useState<Product | null>(null);
-
-  const [searchParams] = useSearchParams();
-
-  const [search, setSearch] = useState(
-    searchParams.get("search") ?? ""
-  );
-
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const selectedCategory = searchParams.get("category") ?? "";
+  const budget = searchParams.get("budget") ?? "";
+  const [chip, setChip] = useState(selectedCategory || "All");
+  const [visibleCount, setVisibleCount] = useState(48);
+  const [products, setProducts] = useState<Product[] | undefined>(undefined);
 
-  const [products, setProducts] = useState<Product[] | undefined>(
-    undefined
-  );
+  // Keep chip/search in sync when arriving via nav links (adjust during render).
+  const [prevCategory, setPrevCategory] = useState(selectedCategory);
+  if (prevCategory !== selectedCategory) {
+    setPrevCategory(selectedCategory);
+    setChip(selectedCategory || "All");
+    setVisibleCount(48);
+  }
+  const searchParam = searchParams.get("search") ?? "";
+  const [prevSearchParam, setPrevSearchParam] = useState(searchParam);
+  if (prevSearchParam !== searchParam) {
+    setPrevSearchParam(searchParam);
+    setSearch(searchParam);
+  }
 
   // Fetch products from Supabase.
   useEffect(() => {
     let isMounted = true;
-
     async function fetchProducts() {
       let query = supabase
         .from("keep_products")
         .select("*")
         .order("productName", { ascending: true });
-
-      // Sanitize characters that could break the PostgREST OR filter.
       const term = search.replace(/[,()%]/g, " ").trim();
-
       if (term) {
         query = query.or(
           `productName.ilike.%${term}%,brandName.ilike.%${term}%,description.ilike.%${term}%,shortDescription.ilike.%${term}%`
         );
       }
-
       const { data, error } = await query;
-
       if (error) {
         console.error("Error fetching products:", error);
-
-        if (isMounted) {
-          setProducts([]);
-        }
-
+        if (isMounted) setProducts([]);
         return;
       }
-
       if (isMounted) {
-        const mappedProducts = (data ?? []).map((row) =>
-          toProduct(row as KeepProductRow)
-        );
-
-        setProducts(mappedProducts);
+        setProducts((data ?? []).map((row) => toProduct(row as KeepProductRow)));
       }
     }
-
     fetchProducts();
-
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [search]);
 
-  const allProducts = useMemo(
-    () => products ?? [],
-    [products]
-  );
+  const allProducts = useMemo(() => products ?? [], [products]);
 
-  // Group products by category.
-  const groupedProducts = useMemo(
-    () =>
-      sectionCategories.reduce((acc, category) => {
-        acc[category] = allProducts.filter(
-          (product) =>
-            normalizeCategory(product.category) ===
-            normalizeCategory(category)
-        );
-
-        return acc;
-      }, {} as Record<string, Product[]>),
-    [allProducts]
-  );
-
-  // Map navigation menu categories.
+  // Navigation-menu categories can span several display categories.
   const menuCategoryMap: Record<string, string[]> = {
-    "Browse All": [],
     Stacks: ["Stacks"],
     Protein: ["Whey", "Iso", "Mass Gainer", "Protein Bar"],
     "Pre-Workout": ["Pre-Workout"],
@@ -467,257 +288,231 @@ export default function Dashboard() {
     "Muscle Building": ["Whey", "Iso", "Creatine", "Mass Gainer"],
     Hydration: ["Hydration"],
     "Post-Workout": ["Post-Workout"],
-    "Immunity & Wellness": [
-      "Immunity & Wellness",
-      "Vitamins & Minerals",
-      "Multivitamin",
-      "Greens",
-    ],
+    "Immunity & Wellness": ["Immunity & Wellness", "Vitamins & Minerals", "Multivitamin", "Greens"],
     "Weight Management": ["Fat Burner", "L-Carnitine"],
     "Digestion & Gut Health": ["Digestion & Gut Health"],
     Longevity: ["Longevity"],
     Recovery: ["Recovery", "Glutamine"],
-    "Amino Acids": [
-      "BCAA / EAA",
-      "Amino",
-      "Glutamine",
-      "L-Arginine",
-      "L-Carnitine",
-    ],
+    "Amino Acids": ["BCAA / EAA", "Amino", "Glutamine", "L-Arginine", "L-Carnitine"],
     "Travel Pack": ["Travel Pack"],
   };
 
-  // Products for a selected navigation category.
-  const selectedCategoryProducts = useMemo(() => {
-    if (!selectedCategory) return [];
-
-    const targetCategories = menuCategoryMap[selectedCategory] ?? [
-      selectedCategory,
-    ];
-
-    return allProducts.filter((product) =>
-      targetCategories.some(
-        (category) =>
-          normalizeCategory(product.category) ===
-          normalizeCategory(category)
+  const chips = useMemo(() => {
+    const present = sectionCategories.filter((category) =>
+      allProducts.some(
+        (p) => normalizeCategory(p.category) === normalizeCategory(category)
       )
     );
-  }, [allProducts, selectedCategory]);
+    const list = ["All", ...present];
+    if (chip !== "All" && !list.includes(chip)) list.splice(1, 0, chip);
+    return list;
+  }, [allProducts, chip]);
 
-  const totalResults = allProducts.length;
+  const filteredProducts = useMemo(() => {
+    let list = allProducts;
+    if (!search.trim() && chip !== "All") {
+      const targets = menuCategoryMap[chip] ?? [chip];
+      list = list.filter((product) =>
+        targets.some(
+          (category) =>
+            normalizeCategory(product.category) === normalizeCategory(category)
+        )
+      );
+    }
+    if (budget) {
+      const ranges: Record<string, [number, number]> = {
+        "under-1000": [0, 1000],
+        "1000-2500": [1000, 2500],
+        "2500-5000": [2500, 5000],
+        "5000-plus": [5000, Number.POSITIVE_INFINITY],
+      };
+      const range = ranges[budget];
+      if (range) {
+        list = list.filter((product) => {
+          const price = Number(String(product.price ?? "").replace(/[^0-9.]/g, ""));
+          return price > 0 && price >= range[0] && price < range[1];
+        });
+      }
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allProducts, chip, search, budget]);
+
+  const selectChip = (next: string) => {
+    setChip(next);
+    setVisibleCount(48);
+    const params = new URLSearchParams(searchParams);
+    if (next === "All") params.delete("category");
+    else params.set("category", next);
+    setSearchParams(params, { replace: true });
+  };
+
+  const budgetLabels: Record<string, string> = {
+    "under-1000": "Under ₹1,000",
+    "1000-2500": "₹1,000 – ₹2,500",
+    "2500-5000": "₹2,500 – ₹5,000",
+    "5000-plus": "₹5,000+",
+  };
+  const title = search.trim()
+    ? "Search results"
+    : budget && budgetLabels[budget]
+      ? budgetLabels[budget]
+      : chip === "All"
+        ? "Catalogue"
+        : chip;
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      {/* Product detail modal */}
+    <div className="min-h-screen bg-white text-neutral-950">
       {selectedProduct && (
-        <ProductDetail
-          product={selectedProduct}
-          onClose={() => setSelectedProduct(null)}
-        />
+        <ProductDetail product={selectedProduct} onClose={() => setSelectedProduct(null)} />
       )}
 
-      {/* Search bar */}
-      <div className="border-b border-[#2b2a27]">
-        <div className="mx-auto max-w-[1440px] px-6 py-5">
-          <div className="relative max-w-2xl">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-[#999999]" />
+      <div className="mx-auto max-w-[1440px] px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10">
+        <p className="eyebrow">The Diet Store Jind</p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-display max-w-full text-[clamp(2.2rem,10vw,3.2rem)] font-extrabold uppercase leading-none [overflow-wrap:break-word] sm:text-6xl">
+            {title}
+          </h1>
+          <p className="pb-1 text-sm text-neutral-500">
+            {products === undefined
+              ? "Loading…"
+              : `${filteredProducts.length} product${filteredProducts.length !== 1 ? "s" : ""}`}
+          </p>
+        </div>
 
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search products, brands, or keywords..."
-              className="pl-12 h-12 border border-[#2b2a27] text-white placeholder:text-[#999999] focus-visible:border-[#c2202f]/40 focus-visible:ring-[#c2202f]/20 text-base"
-            />
-
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#999999] hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Search result count */}
+        {/* Search */}
+        <div className="relative mt-8 max-w-2xl">
+          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" />
+          <Input
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); setVisibleCount(48); }}
+            placeholder="Search products, brands, or keywords…"
+            className="h-13 rounded-none border-neutral-300 bg-white pl-12 text-base text-neutral-950 placeholder:text-neutral-400 focus-visible:border-[#c2202f] focus-visible:ring-[#c2202f]/20"
+          />
           {search && (
-            <div className="mt-3 flex items-center gap-2">
-              <p className="text-sm text-[#999999]">
-                {products === undefined ? (
-                  "Loading..."
-                ) : (
-                  <>
-                    <span className="text-white font-medium">
-                      {totalResults}
-                    </span>{" "}
-                    result{totalResults !== 1 ? "s" : ""} for "
-                    <span className="text-[#c2202f]">{search}</span>"
-                  </>
-                )}
-              </p>
-
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="text-xs text-[#c2202f] hover:underline cursor-pointer"
-              >
-                Clear
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-950"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
         </div>
-      </div>
+        {search.trim() && products !== undefined && (
+          <p className="mt-3 text-sm text-neutral-500">
+            <span className="font-semibold text-neutral-950">{filteredProducts.length}</span>{" "}
+            result{filteredProducts.length !== 1 ? "s" : ""} for{" "}
+            <span className="font-semibold text-[#c2202f]">“{search}”</span>
+          </p>
+        )}
 
-      {/* Catalogue content */}
-      <div className="mx-auto max-w-[1440px] px-6 py-10">
-        {products === undefined ? (
-          // Loading skeleton.
-          <div className="space-y-12">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i}>
-                <div className="h-8 border border-[#2b2a27]/50 w-48 mb-5 animate-pulse" />
-
-                <div className="flex gap-4 overflow-hidden">
-                  {Array.from({ length: 5 }).map((_, j) => (
-                    <div
-                      key={j}
-                      className="flex-shrink-0 w-[240px] animate-pulse"
-                    >
-                      <div className="aspect-square border border-[#2b2a27] rounded-lg mb-3" />
-                      <div className="h-4 bg-[#2b2a27] w-3/4 mb-2" />
-                      <div className="h-3 bg-[#2b2a27] w-1/2" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : totalResults === 0 ? (
-          // No products found.
-          <div className="flex flex-col items-center justify-center py-32 text-center">
-            <div className="h-20 w-20 border border-[#2b2a27] flex items-center justify-center mb-6">
-              <Package className="h-10 w-10 text-[#999999]" />
-            </div>
-
-            <h3 className="font-['Orbitron'] text-xl font-normal tracking-wider uppercase text-[#999999] mb-2">
-              No products found
-            </h3>
-
-            <p className="text-base text-[#999999]/60 max-w-sm mb-6">
-              Try adjusting your search or browse all categories.
-            </p>
-
-            <Button
-              variant="outline"
-              className="border-[#2b2a27] text-[#999999] hover:bg-[#111111] cursor-pointer"
-              onClick={() => setSearch("")}
-            >
-              Clear search
-            </Button>
-          </div>
-        ) : search ? (
-          // Search results.
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
-            {allProducts.map((product) => (
-              <div
-                key={product.id}
-                className={`group ${
-                  !product.inStock ? "opacity-60 grayscale" : ""
-                }`}
-              >
-                <div
-                  onClick={() => setSelectedProduct(product)}
-                  className="relative aspect-square overflow-hidden mb-3 cursor-pointer group-hover:scale-[1.02] transition-transform duration-500"
+        {/* Category pill chips */}
+        {!search.trim() && (
+          <div className="no-scrollbar -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+            {chips.map((category) => {
+              const active = chip === category;
+              return (
+                <button
+                  key={category}
+                  onClick={() => selectChip(category)}
+                  className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${
+                    active
+                      ? "border-neutral-950 bg-neutral-950 text-white"
+                      : "border-neutral-300 bg-white text-neutral-600 hover:border-neutral-950 hover:text-neutral-950"
+                  }`}
                 >
-                  {product.imageUrl ? (
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      loading="lazy"
-                      className="w-full h-full object-contain p-2"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Package className="h-14 w-14 text-[#333]" />
-                    </div>
-                  )}
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-                  {!product.inStock && (
-                    <div className="absolute top-3 left-3">
-                      <span className="bg-[#c2202f] text-white text-[10px] font-bold px-2 py-1 uppercase tracking-wider font-['Orbitron']">
-                        Sold out
-                      </span>
-                    </div>
-                  )}
 
-                  <div className="absolute inset-x-0 bottom-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setSelectedProduct(product);
-                      }}
-                      className="w-full bg-[#c2202f] text-white py-2.5 font-['Orbitron'] text-sm tracking-wider uppercase cursor-pointer hover:bg-[#de3746] transition-colors"
-                    >
-                      Quick view
-                    </button>
+        {/* Budget pills */}
+        {!search.trim() && (
+          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+            {Object.entries(budgetLabels).map(([value, label]) => {
+              const active = budget === value;
+              return (
+                <button
+                  key={value}
+                  onClick={() => {
+                    const params = new URLSearchParams(searchParams);
+                    if (active) params.delete("budget");
+                    else params.set("budget", value);
+                    setSearchParams(params, { replace: true });
+                    setVisibleCount(48);
+                  }}
+                  className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] transition-colors ${
+                    active
+                      ? "border-[#c2202f] bg-[#c2202f] text-white"
+                      : "border-neutral-300 bg-white text-neutral-600 hover:border-[#c2202f] hover:text-[#c2202f]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Grid */}
+        <div className="mt-8">
+          {products === undefined ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="animate-pulse border border-neutral-200">
+                  <div className="aspect-[4/5] bg-neutral-100" />
+                  <div className="space-y-2 p-4">
+                    <div className="h-3 w-1/3 bg-neutral-200" />
+                    <div className="h-4 w-3/4 bg-neutral-200" />
+                    <div className="h-4 w-1/2 bg-neutral-200" />
                   </div>
                 </div>
-
-                <p className="text-[10px] text-[#c2202f] font-medium uppercase tracking-wider mb-1">
-                  {product.brand}
-                </p>
-
-                <h3
-                  onClick={() => setSelectedProduct(product)}
-                  className="font-['Orbitron'] text-xs font-normal tracking-[0.15em] uppercase text-white mb-1 line-clamp-2 cursor-pointer hover:text-[#c2202f] transition-colors"
-                >
-                  {product.name}
-                </h3>
-
-                <p className="text-[11px] text-[#999999] leading-relaxed mb-2 line-clamp-2">
-                  {product.description}
-                </p>
-
-                {/* IMPORTANT: Pass the mapped stockQuantity. */}
-                <PriceAndBuy
-                  product={{
-                    ...product,
-                    productId: product.id,
-                    stockQuantity: product.stockQuantity,
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        ) : selectedCategory ? (
-          // Selected navigation category.
-          selectedCategoryProducts.length > 0 ? (
-            <CategorySection
-              title={selectedCategory}
-              products={selectedCategoryProducts}
-              onSelectProduct={setSelectedProduct}
-            />
-          ) : (
-            <div className="py-20 text-center text-[#999999]">
-              No products found in {selectedCategory}.
+              ))}
             </div>
-          )
-        ) : (
-          // Browse all category sections.
-          <>
-            {sectionCategories.map((category) => (
-              <CategorySection
-                key={category}
-                title={category}
-                products={groupedProducts[category] || []}
-                onSelectProduct={setSelectedProduct}
-              />
-            ))}
-          </>
-        )}
+          ) : filteredProducts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-28 text-center">
+              <Package className="h-14 w-14 text-neutral-300" />
+              <h3 className="font-display mt-5 text-3xl font-bold uppercase">No products found</h3>
+              <p className="mt-2 max-w-sm text-neutral-500">
+                Try another search, or browse the full catalogue.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-6 rounded-none border-neutral-950 text-neutral-950 hover:bg-neutral-950 hover:text-white"
+                onClick={() => { setSearch(""); const params = new URLSearchParams(searchParams); params.delete("budget"); params.delete("category"); setSearchParams(params, { replace: true }); setChip("All"); }}
+              >
+                Browse all
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                {filteredProducts.slice(0, visibleCount).map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onSelect={(p) => setSelectedProduct(p as Product)}
+                  />
+                ))}
+              </div>
+              {visibleCount < filteredProducts.length && (
+                <div className="mt-12 text-center">
+                  <button
+                    onClick={() => setVisibleCount((c) => c + 48)}
+                    className="btn-store border border-neutral-950 px-10 py-4 text-neutral-950 hover:bg-neutral-950 hover:text-white"
+                  >
+                    Load more ({filteredProducts.length - visibleCount} left)
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

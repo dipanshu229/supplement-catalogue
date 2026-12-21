@@ -1,19 +1,23 @@
-import { Button } from "@/components/ui/button";
-import { motion, useScroll, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import HomepageCoupons from "@/components/HomepageCoupans";
 import {
   ArrowRight,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Shield,
-  Award,
-  Zap,
+  ShieldCheck,
+  BadgeCheck,
+  Check,
+  MessageCircle,
+  PackageCheck,
+  QrCode,
+  ReceiptText,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useRef, useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase"; // adjust path to wherever your client lives
 import ProductDetail from "@/components/ProductDetail";
-import PriceAndBuy from "@/components/PriceAndBuy.tsx";
+import ProductCard from "@/components/ProductCard";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -24,14 +28,6 @@ const fadeUp = {
   }),
 };
 
-const scaleIn = {
-  hidden: { opacity: 0, scale: 0.9 },
-  visible: (i: number) => ({
-    opacity: 1,
-    scale: 1,
-    transition: { delay: i * 0.1, duration: 0.5, ease: "easeOut" as const },
-  }),
-};
 
 const BASE = import.meta.env.BASE_URL || "/";
 
@@ -43,23 +39,6 @@ const heroSlides = [
   { image: `${BASE}hero-5.webp` }
 ];
 
-const features = [
-  {
-    title: "Genuine Products",
-    description: "Every product sourced from authorized distributors with full traceability and authenticity.",
-    icon: Shield,
-  },
-  {
-    title: "Best Prices",
-    description: "Competitive pricing with up to 40% off MRP on premium international brands.",
-    icon: Award,
-  },
-  {
-    title: "Wide Range",
-    description: "879+ products from 50+ international brands across every supplement category.",
-    icon: Zap,
-  },
-];
 
 // Matches the actual Supabase "products" table columns (camelCase) — same
 // shape used by ProductDetail.tsx. Supabase uses "id" (uuid) as the primary key.
@@ -78,6 +57,7 @@ type Product = {
   price?: string;
   mrp?: string;
   longDescription?: string;
+  shortDescription?: string;
   weight?: string;
   servings?: string;
   expiryDate: string | null;
@@ -104,332 +84,449 @@ servings: string | null;
 expiry_date: string | null;
 };
 
+const cleanDisplayText = (value: string | null | undefined) =>
+  (value ?? "").replace(/_x000d_/gi, " ").replace(/\s+/g, " ").trim();
+
 function toProduct(row: KeepProductRow): Product {
+  // Same availability rule as the catalogue (Dashboard.tsx): the admin
+  // in_stock flag AND a positive stock_quantity are both required.
+  // Previously Landing trusted in_stock alone (defaulting null to true),
+  // so quantity-0 featured items could still look buyable here.
+  const stockQuantity = Math.max(
+    0,
+    Math.floor(Number(row.stock_quantity ?? 0) || 0),
+  );
   return {
     id: row.productID,
-    name: row.productName ?? "",
-    brand: row.brandName ?? "",
-    category: row.categoryName ?? "",
+    name: cleanDisplayText(row.productName),
+    brand: cleanDisplayText(row.brandName),
+    category: cleanDisplayText(row.categoryName),
     description: row.description ?? row.shortDescription ?? "",
     longDescription: row.longDescription ?? "",
+    shortDescription: row.shortDescription ?? "",
     sku: row.sku ?? "",
-    inStock: row.in_stock ?? true,
+    inStock: row.in_stock === true && stockQuantity > 0,
     imageUrl: row.all_images_url?.match(/https?:\/\/[^\s,|;"'[\]]+/)?.[0],
     tags: [],
-    stockQuantity: row.stock_quantity ?? 0,
+    stockQuantity,
     featured: row.featured ?? false,
     price: row["100475-The Diet Store-Price"] ?? undefined,
     mrp: row["100475-The Diet Store-MRP"] ?? undefined,
-    weight: row.weight ?? null,
-servings: row.servings ?? null,
+    weight: row.weight ?? undefined,
+servings: row.servings ?? undefined,
 expiryDate: row.expiry_date ?? null,
   };
 }
 
+const WHATSAPP =
+  "https://wa.me/918295158184?text=Hi%20The%20Diet%20Store%20Jind%2C%20please%20share%20the%20price%20list.";
+
+const goalTiles = [
+  { label: "Build Muscle", sub: "Whey & isolate protein", category: "Protein", image: `${BASE}hero-2.webp` },
+  { label: "Train Harder", sub: "Pre-workout range", category: "Pre-Workout", image: `${BASE}hero-3.webp` },
+  { label: "Get Stronger", sub: "Creatine essentials", category: "Creatine", image: `${BASE}hero-4.webp` },
+  { label: "Gain Size", sub: "Mass gainers", category: "Mass Gainer", image: `${BASE}other1.jpg` },
+  { label: "Recover Faster", sub: "Amino acids & recovery", category: "Amino Acids", image: `${BASE}hero-5.webp` },
+  { label: "Stay Well", sub: "Vitamins & daily health", category: "Multivitamin", image: `${BASE}other2.jpg` },
+];
+
+
+const stockedBrands = [
+  "Panda", "Ghost", "Transparent Labs", "Unmatched", "Applied Nutrition",
+  "Axe & Sledge", "Alpha Lion", "Barebells", "Quest", "Grenade",
+  "Batch 27", "CBum Raw", "Dymatize", "Naka", "Elev8",
+];
+
+const budgetBands = [
+  { label: "Under ₹1,000", value: "under-1000" },
+  { label: "₹1,000 – ₹2,500", value: "1000-2500" },
+  { label: "₹2,500 – ₹5,000", value: "2500-5000" },
+  { label: "₹5,000+", value: "5000-plus" },
+];
+
+const authenticityChecks = [
+  { icon: PackageCheck, title: "Sealed pack, always", text: "Factory seal intact on every tub, jar and box we hand over." },
+  { icon: ReceiptText, title: "Batch & importer check", text: "Batch number, expiry and importer details checked before it reaches the shelf." },
+  { icon: QrCode, title: "Scratch / QR verification", text: "Where the brand provides a scratch code or QR, verify it in store before you pay." },
+  { icon: BadgeCheck, title: "GST & FSSAI registered store", text: "A registered Jind store with two retail locations — bill ke saath, bharose ke saath." },
+  { icon: MessageCircle, title: "WhatsApp par seedhi baat", text: "Photo, batch ya price confirm karna ho to WhatsApp par pooch lo, jawab milega." },
+];
+
+const pillars = [
+  {
+    icon: ShieldCheck,
+    title: "Genuine, sealed, traceable",
+    text: "Imported stock with seal, batch and importer details you can check before you pay. No grey shortcuts, no look-alike tubs.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "A registered Jind store",
+    text: "GST and FSSAI registered, with two retail locations in Jind, Haryana. Walk in, compare, and ask us anything.",
+  },
+  {
+    icon: MessageCircle,
+    title: "Guidance on WhatsApp",
+    text: "Not sure between whey, isolate or a gainer? Message us your goal and budget — we will point you to the right shelf.",
+  },
+];
+
 export default function Landing() {
   const navigate = useNavigate();
-  const heroRef = useRef<HTMLDivElement>(null);
-  useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-
-  // Fetch featured products from Supabase
   const [allProducts, setAllProducts] = useState<Product[] | undefined>(undefined);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
-
     async function fetchFeatured() {
       const { data, error } = await supabase
         .from("keep_products")
         .select("*")
         .eq("featured", true)
         .eq("in_stock", true)
+        .gt("stock_quantity", 0)
         .order("productName", { ascending: true });
-
       if (error) {
         console.error("Error fetching featured products:", error);
+        if (isMounted) setAllProducts([]);
         return;
       }
-      if (isMounted) setAllProducts((data ?? []).map(toProduct));
+      if (isMounted)
+        setAllProducts((data ?? []).map(toProduct).filter((p) => p.inStock));
     }
-
     fetchFeatured();
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
   const featuredFromDB = allProducts ?? [];
 
-  // Selected product for detail modal
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-
-  // Product carousel
-  const carouselRef = useRef<HTMLDivElement>(null);
   const scrollCarousel = (dir: "left" | "right") => {
-    if (!carouselRef.current) return;
-    const scrollAmount = carouselRef.current.offsetWidth * 0.75;
-    carouselRef.current.scrollBy({ left: dir === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
+    carouselRef.current?.scrollBy({
+      left: dir === "left" ? -carouselRef.current.offsetWidth * 0.75 : carouselRef.current.offsetWidth * 0.75,
+      behavior: "smooth",
+    });
   };
 
-  // Touch/drag support for carousel
-  const touchStartX = useRef(0);
-  const handleTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 40) scrollCarousel(diff > 0 ? 'right' : 'left');
-  };
+  const nextSlide = useCallback(() => setCurrentSlide((p) => (p + 1) % heroSlides.length), []);
+  const prevSlide = useCallback(() => setCurrentSlide((p) => (p - 1 + heroSlides.length) % heroSlides.length), []);
 
-  // Carousel state
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
-
-  const nextSlide = useCallback(() => {
-    setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-  }, []);
-
-  const prevSlide = useCallback(() => {
-    setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
-  }, []);
-
-  const goToSlide = useCallback((index: number) => {
-    setCurrentSlide(index);
-  }, []);
-
-  // Auto-swipe
   useEffect(() => {
     if (!isAutoPlaying) return;
-    const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 4500);
+    const interval = setInterval(nextSlide, 5000);
     return () => clearInterval(interval);
-  }, [isAutoPlaying]);
-
+  }, [isAutoPlaying, nextSlide]);
 
   return (
-    <div className="min-h-screen bg-black text-white w-full max-w-full" style={{ overflowX: 'hidden', maxWidth: '100vw' }}>
-      {/* Product Detail Modal */}
+    <div className="w-full max-w-full bg-black text-white" style={{ overflowX: "hidden" }}>
       {selectedProduct && (
-        <ProductDetail
-          product={selectedProduct}
-          onClose={() => setSelectedProduct(null)}
-        />
+        <ProductDetail product={selectedProduct} onClose={() => setSelectedProduct(null)} />
       )}
 
-      {/* ── Hero Carousel — Full clickable images, no text overlay ── */}
-      <section ref={heroRef} className="relative w-full h-[222px] sm:h-[420px] lg:h-[600px] mt-[40px] sm:mt-[20px] lg:mt-0 overflow-hidden ">
+      {/* ── Hero ── */}
+      <section className="relative -mt-[104px] flex min-h-[92svh] w-full items-end overflow-hidden lg:-mt-[112px]">
         <AnimatePresence mode="wait">
-          <motion.div
+          <motion.img
             key={currentSlide}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            src={heroSlides[currentSlide].image}
+            alt="The Diet Store Jind — genuine imported supplements"
+            initial={{ opacity: 0, scale: 1.04 }}
+            animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="absolute inset-0"
-          >
-            <button
-              onClick={() => navigate("/catalogue")}
-              className="relative w-full h-full cursor-pointer block"
-            >
-              <img
-                src={heroSlides[currentSlide].image}
-                alt="Hero banner"
-                className="w-full h-full object-cover block"
-                style={{ objectPosition: "center 15%" }}
-              />
-            </button>
-          </motion.div>
+            transition={{ duration: 0.7 }}
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ objectPosition: "center 20%" }}
+          />
         </AnimatePresence>
-
-        {/* Navigation arrows */}
-        <div className="absolute bottom-6 right-6 md:bottom-8 md:right-10 flex items-center gap-3 z-10">
-          <button
-            onClick={() => { prevSlide(); setIsAutoPlaying(false); }}
-            className="w-10 h-10 md:w-12 md:h-12 border border-[#2b2a27] bg-black/60 backdrop-blur-sm flex items-center justify-center hover:border-[#c2202f] hover:bg-[#c2202f]/10 transition-all cursor-pointer"
-          >
-            <ChevronLeft className="h-5 w-5 text-white" />
-          </button>
-          <button
-            onClick={() => { nextSlide(); setIsAutoPlaying(false); }}
-            className="w-10 h-10 md:w-12 md:h-12 border border-[#2b2a27] bg-black/60 backdrop-blur-sm flex items-center justify-center hover:border-[#c2202f] hover:bg-[#c2202f]/10 transition-all cursor-pointer"
-          >
-            <ChevronRight className="h-5 w-5 text-white" />
-          </button>
-        </div>
-
-        {/* Slide indicators */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:bottom-8 flex items-center gap-3 z-10">
-          {heroSlides.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => { goToSlide(i); setIsAutoPlaying(false); }}
-              className={`h-1 transition-all duration-500 cursor-pointer ${i === currentSlide
-                ? "w-10 bg-[#c2202f]"
-                : "w-5 bg-white/30 hover:bg-white/50"
-                }`}
-            />
-          ))}
-        </div>
-
-        {/* Auto-play indicator */}
-        {isAutoPlaying && (
-          <div className="absolute top-4 right-8 lg:right-10 z-10">
-            <div className="flex items-center gap-2 text-[10px] text-[#999999] uppercase tracking-wider">
-              <div className="w-1.5 h-1.5 rounded-full bg-[#c2202f] animate-pulse" />
-              Auto
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/25" />
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-14 pt-40 sm:px-6 sm:pb-20 lg:px-10">
+          <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={0}>
+            <p className="eyebrow max-w-full !tracking-[0.18em] sm:!tracking-[0.28em]">The Diet Store · Jind, Haryana</p>
+            <h1 className="font-display mt-3 max-w-full text-[clamp(2.35rem,10.8vw,3.6rem)] font-extrabold uppercase leading-[0.95] tracking-tight [overflow-wrap:break-word] sm:max-w-3xl sm:text-7xl lg:text-8xl">
+              Fake se door.
+              <br />
+              <span className="text-[#c2202f]">Performance</span> ke kareeb.
+            </h1>
+            <p className="mt-4 max-w-md text-base text-white/85 sm:text-lg">
+              100% genuine imported supplements — sealed, traceable and priced
+              honestly, now in Jind.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <button
+                onClick={() => navigate("/catalogue")}
+                className="btn-store w-full px-5 py-4 text-white bg-[#c2202f] hover:bg-[#a81b29] min-[480px]:w-auto sm:px-8"
+              >
+                Shop the catalogue <ArrowRight className="h-4 w-4" />
+              </button>
+              <a
+                href={WHATSAPP}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-store w-full border border-white/50 bg-black/40 px-5 py-4 text-white backdrop-blur-sm hover:border-white hover:bg-white hover:text-black min-[480px]:w-auto sm:px-8"
+              >
+                <MessageCircle className="h-4 w-4" /> WhatsApp price list
+              </a>
+            </div>
+          </motion.div>
+          <div className="mt-12 flex items-center justify-between">
+            <div className="flex gap-2">
+              {heroSlides.map((_, i) => (
+                <button
+                  key={i}
+                  aria-label={`Hero slide ${i + 1}`}
+                  onClick={() => { setCurrentSlide(i); setIsAutoPlaying(false); }}
+                  className={`h-1 transition-all duration-500 ${i === currentSlide ? "w-10 bg-[#c2202f]" : "w-5 bg-white/35 hover:bg-white/60"}`}
+                />
+              ))}
+            </div>
+            <div className="hidden gap-2 sm:flex">
+              <button aria-label="Previous slide" onClick={() => { prevSlide(); setIsAutoPlaying(false); }} className="flex h-11 w-11 items-center justify-center border border-white/30 bg-black/40 backdrop-blur-sm transition-colors hover:border-[#c2202f] hover:bg-[#c2202f]">
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button aria-label="Next slide" onClick={() => { nextSlide(); setIsAutoPlaying(false); }} className="flex h-11 w-11 items-center justify-center border border-white/30 bg-black/40 backdrop-blur-sm transition-colors hover:border-[#c2202f] hover:bg-[#c2202f]">
+                <ChevronRight className="h-5 w-5" />
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </section>
-<HomepageCoupons />
-      {/* ── Featured Products — from database ── */}
-      <section id="featured" className="pt-8 pb-16 sm:pt-12 sm:pb-24 px-4 sm:px-6">
-        <div className="mx-auto max-w-[1440px]">
-          <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={fadeUp} custom={0}
-            className="flex items-end justify-between mb-12">
+
+      {/* ── Shop by goal ── */}
+      <section className="bg-black py-14 sm:py-20">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <div className="mb-8 flex items-end justify-between gap-4">
             <div>
-              <h2 className="font-['Orbitron'] text-2xl sm:text-4xl font-normal tracking-[0.15em] uppercase">
-                Hot Selling <span className="text-[#c2202f]">Products</span>
+              <p className="eyebrow">Start with your goal</p>
+              <h2 className="font-display mt-2 text-4xl font-extrabold uppercase leading-none sm:text-5xl">
+                Shop by goal
               </h2>
-              <p className="mt-3 text-[#999999] text-base sm:text-lg">Our most popular supplements — all from our catalogue.</p>
             </div>
-            <Button variant="ghost" className="text-[#c2202f] hover:text-[#de3746] hover:bg-[#c2202f]/5 cursor-pointer hidden sm:flex" onClick={() => navigate("/catalogue")}>
-              View All <ArrowRight className="ml-1.5 h-4 w-4" />
-            </Button>
-          </motion.div>
+            <button onClick={() => navigate("/catalogue")} className="btn-store hidden shrink-0 text-white hover:text-[#c2202f] sm:inline-flex">
+              View all <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:gap-4 sm:px-6 lg:px-10">
+          {goalTiles.map((tile) => (
+            <button
+              key={tile.label}
+              onClick={() => navigate(`/catalogue?category=${encodeURIComponent(tile.category)}`)}
+              className="group relative aspect-[3/4] w-[72vw] max-w-[300px] shrink-0 snap-start overflow-hidden text-left sm:w-[280px]"
+            >
+              <img src={tile.image} alt={tile.label} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5">
+                <div>
+                  <p className="eyebrow !text-[10px]">{tile.sub}</p>
+                  <h3 className="font-display mt-1 text-3xl font-extrabold uppercase leading-none text-white">
+                    {tile.label}
+                  </h3>
+                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#c2202f] text-white transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1">
+                  <ArrowUpRight className="h-5 w-5" />
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <HomepageCoupons />
+
+      {/* ── Hot Selling (white) ── */}
+      <section id="featured" className="bg-white py-14 text-neutral-950 sm:py-20">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <div className="mb-8 flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">Most loved at the store</p>
+              <h2 className="font-display mt-2 text-4xl font-extrabold uppercase leading-none sm:text-5xl">
+                Hot selling
+              </h2>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button onClick={() => navigate("/catalogue")} className="btn-store mr-1 hidden text-neutral-950 hover:text-[#c2202f] sm:inline-flex">
+                View all <ArrowRight className="h-4 w-4" />
+              </button>
+              <button aria-label="Scroll products left" onClick={() => scrollCarousel("left")} className="hidden h-11 w-11 items-center justify-center border border-neutral-300 transition-colors hover:border-neutral-950 sm:flex">
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button aria-label="Scroll products right" onClick={() => scrollCarousel("right")} className="hidden h-11 w-11 items-center justify-center border border-neutral-300 transition-colors hover:border-neutral-950 sm:flex">
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
 
           {allProducts === undefined ? (
-            <div className="text-center py-16">
-              <p className="text-[#999999] text-lg">Loading products from catalogue...</p>
-            </div>
+            <p className="py-16 text-center text-neutral-500">Loading products from catalogue…</p>
           ) : featuredFromDB.length === 0 ? (
-            <div className="text-center py-16">
-              <p className="text-[#999999] text-lg">No featured products yet.</p>
-            </div>
+            <p className="py-16 text-center text-neutral-500">Hot selling products are being restocked — browse the full catalogue meanwhile.</p>
           ) : (
-            <div className="relative">
-              {/* Scroll buttons */}
-              <button onClick={() => scrollCarousel("left")} className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 border border-[#2b2a27] bg-black/80 backdrop-blur-sm flex items-center justify-center hover:border-[#c2202f] transition-all cursor-pointer hidden sm:flex">
-                <ChevronLeft className="h-5 w-5 text-white" />
-              </button>
-              <button onClick={() => scrollCarousel("right")} className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 border border-[#2b2a27] bg-black/80 backdrop-blur-sm flex items-center justify-center hover:border-[#c2202f] transition-all cursor-pointer hidden sm:flex">
-                <ChevronRight className="h-5 w-5 text-white" />
-              </button>
-
-              {/* Horizontal scroll carousel */}
-              <div
-                ref={carouselRef}
-                className="flex gap-3 sm:gap-6 overflow-x-auto scroll-smooth pb-4"
-                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
-              >
-                               {featuredFromDB.slice(0, 12).map((product, i) => {
-                  return (
-                    <motion.div key={product.id} initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-50px" }}
-                      variants={scaleIn} custom={i} className={`group flex-shrink-0 w-[42vw] xs:w-[180px] sm:w-[260px] md:w-[280px] lg:w-[280px] ${!product.inStock ? 'opacity-60 grayscale' : ''}`}>
-                      {/* Product card — clickable, opens detail modal */}
-                      <div
-                        onClick={() => setSelectedProduct(product)}
-                        className="relative aspect-square overflow-hidden mb-4 cursor-pointer group-hover:scale-[1.02] transition-transform duration-500"
-                      >
-                        {product.imageUrl ? (
-                          <img src={product.imageUrl} alt={product.name} className="w-full h-full object-contain p-2 product-img" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[#999999]">No Image</div>
-                        )}
-                        {/* Sold out badge */}
-                        {!product.inStock && (
-                          <div className="absolute top-3 left-3">
-                            <span className="bg-[#c2202f] text-white text-[10px] font-bold px-2 py-1 uppercase tracking-wider font-['Orbitron']">
-                              Sold out
-                            </span>
-                          </div>
-                        )}
-                        {/* Quick View overlay */}
-                        <div className="absolute inset-x-0 bottom-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                          <div className="w-full bg-[#c2202f] text-white py-3 font-['Orbitron'] text-sm tracking-wider uppercase text-center cursor-pointer">
-                            Quick view
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Brand */}
-                      <p className="text-[10px] text-[#c2202f] font-medium uppercase tracking-wider mb-1">
-                        {product.brand}
-                      </p>
-
-                      {/* Product name — uppercase Orbitron */}
-                      <h3
-                        onClick={() => setSelectedProduct(product)}
-                        className="font-['Orbitron'] text-sm font-normal tracking-[0.15em] uppercase text-white mb-1 line-clamp-2 cursor-pointer hover:text-[#c2202f] transition-colors"
-                      >
-                        {product.name}
-                      </h3>
-
-                      {/* Description snippet */}
-                      <p className="text-xs text-[#999999] leading-relaxed mb-2 line-clamp-2">
-                        {product.description}
-                      </p>
-
-                      {/* Price + Buy */}
-                      
-                      <PriceAndBuy
-                        product={{
-                          ...product,
-                          productId: product.id,
-                        }}
-                      />
-                    </motion.div>
-                  );
-                })}
-              </div>
+            <div
+              ref={carouselRef}
+              className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:gap-4 sm:px-6 lg:-mx-10 lg:px-10"
+            >
+              {featuredFromDB.slice(0, 12).map((product) => (
+                <div key={product.id} className="w-[72vw] max-w-[300px] shrink-0 snap-start sm:w-[280px]">
+                  <ProductCard product={product} onSelect={(p) => setSelectedProduct(p as Product)} />
+                </div>
+              ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* ── Features ── */}
-      <section id="features" className="py-16 sm:py-24 px-4 sm:px-6 border-t border-[#2b2a27]">
-        <div className="mx-auto max-w-[1440px]">
-          <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={fadeUp} custom={0} className="text-center mb-16">
-            <h2 className="font-['Orbitron'] text-2xl sm:text-4xl font-normal tracking-[0.15em] uppercase">
-              Why <span className="text-[#c2202f]">TheDietStore</span>
+
+      {/* ── Brands we stock ── */}
+      <section className="border-t border-neutral-200 bg-[#f6f6f4] py-14 text-neutral-950 sm:py-20">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <p className="eyebrow">International brands, Jind mein</p>
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="font-display max-w-full text-4xl font-extrabold uppercase leading-none sm:text-5xl">
+              Brands we stock
             </h2>
-            <p className="mt-4 text-[#999999] max-w-lg mx-auto text-base sm:text-lg">We make supplement browsing simple, fast, and reliable.</p>
-          </motion.div>
-          <div className="grid sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            {features.map((feature, i) => {
-              const Icon = feature.icon;
-              return (
-                <motion.div key={feature.title} initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-50px" }}
-                  variants={fadeUp} custom={i} className="group border border-[#2b2a27] bg-[#111111] p-6 sm:p-10 hover:border-[#c2202f]/30 transition-all duration-300">
-                  <Icon className="h-8 w-8 text-[#c2202f] mb-5" strokeWidth={1.5} />
-                  <h3 className="font-['Orbitron'] text-base font-normal tracking-[0.15em] uppercase mb-3 text-white">{feature.title}</h3>
-                  <p className="text-sm text-[#999999] leading-relaxed">{feature.description}</p>
-                </motion.div>
-              );
-            })}
+            <button onClick={() => navigate("/catalogue")} className="btn-store shrink-0 text-neutral-950 hover:text-[#c2202f]">
+              View all <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mt-9 grid grid-cols-2 gap-2.5 min-[480px]:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+            {stockedBrands.map((brand) => (
+              <button
+                key={brand}
+                onClick={() => navigate(`/catalogue?search=${encodeURIComponent(brand)}`)}
+                className="font-display flex min-h-[64px] items-center justify-center border border-neutral-200 bg-white px-3 py-4 text-center text-lg font-bold uppercase leading-tight tracking-wide transition-colors hover:border-[#c2202f] hover:text-[#c2202f] sm:text-xl"
+              >
+                {brand}
+              </button>
+            ))}
+          </div>
+
+          {/* Shop by budget */}
+          <div className="mt-12">
+            <p className="eyebrow">Budget ke hisaab se</p>
+            <h3 className="font-display mt-2 text-3xl font-extrabold uppercase leading-none sm:text-4xl">
+              Shop by budget
+            </h3>
+            <div className="no-scrollbar -mx-4 mt-6 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+              {budgetBands.map((band) => (
+                <button
+                  key={band.value}
+                  onClick={() => navigate(`/catalogue?budget=${band.value}`)}
+                  className="shrink-0 rounded-full border border-neutral-950 bg-neutral-950 px-5 py-3 text-[13px] font-bold uppercase tracking-[0.1em] text-white transition-colors hover:border-[#c2202f] hover:bg-[#c2202f]"
+                >
+                  {band.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ── CTA ── */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 border-t border-[#2b2a27]">
-        <div className="mx-auto max-w-[1440px]">
-          <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={fadeUp} custom={0}
-            className="relative border border-[#2b2a27] bg-[#111111] p-8 sm:p-16 text-center overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-[#c2202f]/5 to-transparent pointer-events-none" />
-            <div className="relative">
-              <h2 className="font-['Orbitron'] text-2xl sm:text-4xl font-normal tracking-[0.15em] uppercase">Ready to stock up?</h2>
-              <p className="mt-4 text-[#999999] max-w-md mx-auto text-base sm:text-lg">Browse our full catalogue with wholesale pricing and real-time inventory.</p>
-              <Button size="lg" className="mt-8 bg-[#c2202f] text-white hover:bg-[#de3746] font-medium px-10 h-13 text-[15px] cursor-pointer tracking-wide" onClick={() => navigate("/catalogue")}>
-                View Catalogue <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
+      {/* ── Trust pillars (white) ── */}
+      <section id="features" className="border-t border-neutral-200 bg-white py-14 text-neutral-950 sm:py-20">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <p className="eyebrow">Why The Diet Store Jind</p>
+          <h2 className="font-display mt-2 max-w-2xl text-4xl font-extrabold uppercase leading-none sm:text-5xl">
+            Authenticity is the whole point
+          </h2>
+          <div className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">
+            {pillars.map((pillar) => {
+              const Icon = pillar.icon;
+              return (
+                <div key={pillar.title}>
+                  <Icon className="h-9 w-9 text-[#c2202f]" strokeWidth={1.5} />
+                  <h3 className="font-display mt-4 text-2xl font-bold uppercase leading-tight">{pillar.title}</h3>
+                  <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-neutral-600">{pillar.text}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Authenticity checklist */}
+          <div className="mt-14 bg-neutral-950 p-5 text-white sm:p-8 lg:p-10">
+            <p className="eyebrow">Asli ki pehchan</p>
+            <h3 className="font-display mt-2 max-w-full text-3xl font-extrabold uppercase leading-none sm:text-4xl">
+              Har product, check karke
+            </h3>
+            <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {authenticityChecks.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.title} className="flex gap-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#c2202f]/60">
+                      <Icon className="h-5 w-5 text-[#e04455]" strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex items-start gap-1.5 font-bold leading-snug">
+                        {item.title}
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c2202f]" strokeWidth={3} />
+                      </span>
+                      <span className="mt-1 block text-sm leading-relaxed text-white/70">{item.text}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Store story (black) ── */}
+      <section className="bg-black">
+        <div className="mx-auto grid max-w-[1440px] lg:grid-cols-2">
+          <div className="relative min-h-[320px] overflow-hidden lg:min-h-[560px]">
+            <img src={`${BASE}other4.jpg`} alt="Inside The Diet Store Jind" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-black/30" />
+          </div>
+          <div className="flex flex-col justify-center px-4 py-14 sm:px-6 lg:px-14 lg:py-20">
+            <p className="eyebrow">Our store</p>
+            <h2 className="font-display mt-2 text-4xl font-extrabold uppercase leading-[0.95] sm:text-5xl">
+              Jind ka apna
+              <br />
+              supplement store
+            </h2>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-white/75">
+              The Diet Store Jind brings premium international nutrition brands
+              to Haryana — 500+ products across protein, pre-workout, creatine,
+              vitamins and everyday health. Every tub on our shelf is there
+              because we would sell it to our own family: genuine, sealed and
+              traceable.
+            </p>
+            <p className="mt-4 max-w-lg text-base leading-relaxed text-white/75">
+              Visit us near Dalamwala Hotel, Rajwaha Road, Jind — or order from
+              the catalogue and confirm availability on WhatsApp.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button onClick={() => navigate("/catalogue")} className="btn-store bg-[#c2202f] px-8 py-4 text-white hover:bg-[#a81b29]">
+                Browse 500+ products <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
-          </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Build your stack banner ── */}
+      <section className="border-t border-[#2b2a27] bg-[#0a0a0a] py-14 sm:py-20">
+        <div className="mx-auto max-w-[1440px] px-4 text-center sm:px-6 lg:px-10">
+          <p className="eyebrow">Build your stack</p>
+          <h2 className="font-display mx-auto mt-2 max-w-3xl text-4xl font-extrabold uppercase leading-[0.95] sm:text-6xl">
+            Tell us your goal.
+            <br />
+            We will build the stack.
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-base text-white/70">
+            Muscle, strength, fat loss or everyday health — send us your goal
+            and budget on WhatsApp and get a straight, honest recommendation
+            with today's price list.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="btn-store bg-[#c2202f] px-8 py-4 text-white hover:bg-[#a81b29]">
+              <MessageCircle className="h-4 w-4" /> WhatsApp price list
+            </a>
+            <button onClick={() => navigate("/catalogue")} className="btn-store border border-white/40 px-8 py-4 text-white hover:border-white hover:bg-white hover:text-black">
+              View catalogue
+            </button>
+          </div>
         </div>
       </section>
     </div>
