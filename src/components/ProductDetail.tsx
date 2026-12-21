@@ -1,9 +1,6 @@
-
 import { useEffect, useState } from "react";
-import { X, Package, ShoppingCart, Minus, Plus } from "lucide-react";
-import { useCart } from "@/context/CartContext";
-
-const MAX_QTY = 10;
+import { X, Check, MessageCircle, ShieldCheck } from "lucide-react";
+import PriceAndBuy from "@/components/PriceAndBuy";
 
 type Product = {
   id: string;
@@ -11,6 +8,8 @@ type Product = {
   brand: string;
   category: string;
   description: string;
+  shortDescription?: string;
+  longDescription?: string;
   sku: string;
   inStock: boolean;
   imageUrl?: string;
@@ -24,6 +23,30 @@ type Product = {
   expiryDate?: string | null;
 };
 
+type DescriptionEntry = {
+  short: string;
+  long: string[];
+  usage: string;
+  points: string[];
+};
+
+// Descriptions for the 520 catalogue products live in a JSON file that is
+// lazy-loaded only when a product modal opens, keeping the main bundle lean.
+// Cached after first load so subsequent modals render instantly.
+let descriptionsCache: Record<string, DescriptionEntry> | null = null;
+let descriptionsPromise: Promise<Record<string, DescriptionEntry>> | null = null;
+
+function loadDescriptions(): Promise<Record<string, DescriptionEntry>> {
+  if (descriptionsCache) return Promise.resolve(descriptionsCache);
+  if (!descriptionsPromise) {
+    descriptionsPromise = import("@/data/descriptions.json").then((mod) => {
+      descriptionsCache = mod.default as Record<string, DescriptionEntry>;
+      return descriptionsCache;
+    });
+  }
+  return descriptionsPromise;
+}
+
 const formatPrice = (value: number) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -31,56 +54,89 @@ const formatPrice = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
+const WHATSAPP_NUMBER = "918295158184";
+
 export default function ProductDetail({
-  
   product,
   onClose,
 }: {
   product: Product;
   onClose: () => void;
 }) {
-  const { addToCart, items, updateQuantity } = useCart();
-
   const [visible, setVisible] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [entry, setEntry] = useState<DescriptionEntry | null>(
+    () => descriptionsCache?.[String(product.id)] ?? null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDescriptions()
+      .then((all) => {
+        if (!cancelled) setEntry(all[String(product.id)] ?? null);
+      })
+      .catch(() => {
+        // JSON failed to load — DB description fallback below still renders.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
+
+  // Fallbacks for products not in the JSON (e.g. newly added Naka/Elev8 rows
+  // carry a short description in the DB).
+  const shortText =
+    entry?.short || product.shortDescription || product.description || "";
+  const longParts =
+    entry?.long ??
+    (product.longDescription
+      ? product.longDescription
+          .split(/\||\n+/)
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : []);
 
   const price = Number(product.price);
   const mrp = Number(product.mrp);
-
   const hasPrice = Number.isFinite(price) && price > 0;
   const hasMrp = Number.isFinite(mrp) && mrp > price;
+  const discount = hasPrice && hasMrp ? Math.round((1 - price / mrp) * 100) : 0;
 
-  const productId = String(product.id || product.sku || "").trim();
+  const showImage = Boolean(product.imageUrl) && !imageFailed;
+  const brandInitial =
+    (product.brand || product.name || "D").trim().charAt(0).toUpperCase() || "D";
 
-  const cartItem = items.find((item) => item.id === productId);
+  const expiryLabel = product.expiryDate
+    ? (() => {
+        const date = new Date(product.expiryDate);
+        return Number.isNaN(date.getTime())
+          ? product.expiryDate
+          : date.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+      })()
+    : null;
+
+  const facts = [
+    product.weight ? { label: "Weight / Size", value: product.weight } : null,
+    product.servings ? { label: "Servings", value: product.servings } : null,
+    expiryLabel ? { label: "Expiry", value: expiryLabel } : null,
+    {
+      label: "Availability",
+      value: product.inStock
+        ? product.stockQuantity && product.stockQuantity <= 5
+          ? `Only ${product.stockQuantity} left`
+          : "In stock"
+        : "Sold out",
+      tone: product.inStock ? "text-[#1d7a3a]" : "text-[#c2202f]",
+    },
+  ].filter(Boolean) as { label: string; value: string; tone?: string }[];
+
+  const whatsappHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    `Hi The Diet Store Jind, mujhe is product ki detail chahiye: ${product.name}${hasPrice ? ` (${formatPrice(price)})` : ""}`,
+  )}`;
 
   const handleClose = () => {
     setVisible(false);
     setTimeout(onClose, 220);
-  };
-
-  const handleAddToCart = () => {
-    if (!product.inStock || !hasPrice) return;
-
-    if (!productId) {
-      alert("This product has no product ID. Please contact the store.");
-      return;
-    }
-
-    addToCart({
-      id: productId,
-      name: product.name,
-      brand: product.brand,
-      sku: product.sku,
-      price,
-      mrp: hasMrp ? mrp : undefined,
-      imageUrl: product.imageUrl,
-      inStock: product.inStock,
-    });
-  };
-
-  const changeQuantity = (nextQuantity: number) => {
-    if (!cartItem) return;
-    updateQuantity(productId, nextQuantity);
   };
 
   useEffect(() => {
@@ -107,221 +163,232 @@ export default function ProductDetail({
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex items-end justify-center transition-opacity duration-200 ease-out sm:items-center ${
+      className={`fixed inset-0 z-[100] flex items-end justify-center transition-opacity duration-200 ease-out sm:items-center sm:p-4 ${
         visible ? "opacity-100" : "opacity-0"
       }`}
       onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={product.name}
     >
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative flex max-h-[92vh] w-full flex-col overflow-hidden border border-[#2b2a27] bg-[#0a0a0a] transition-all duration-300 ease-out sm:max-h-[85vh] sm:w-[90vw] sm:max-w-3xl sm:rounded-lg ${
+        className={`relative flex max-h-[94dvh] w-full min-w-0 flex-col overflow-hidden bg-white text-neutral-950 shadow-2xl transition-all duration-300 ease-out sm:max-h-[88dvh] sm:w-[92vw] sm:max-w-4xl ${
           visible
             ? "translate-y-0 opacity-100 sm:scale-100"
             : "translate-y-full opacity-0 sm:translate-y-4 sm:scale-95"
         }`}
       >
-        {/* Mobile drag handle */}
-        <div className="flex shrink-0 justify-center pb-1 pt-2.5 sm:hidden">
-          <div className="h-1 w-10 rounded-full bg-[#333]" />
-        </div>
-
-        {/* Close button */}
+        {/* Close button — always visible above the scroll area */}
         <button
           onClick={handleClose}
-          aria-label="Close"
-          className="absolute right-3 top-3 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/90 text-white transition-colors hover:border-[#c2202f] hover:text-[#c2202f] sm:right-4 sm:top-4"
+          aria-label="Close product details"
+          className="absolute right-3 top-3 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-950 shadow-sm transition-colors hover:border-neutral-950 hover:bg-neutral-950 hover:text-white sm:right-4 sm:top-4"
         >
-          <X className="h-4 w-4" />
+          <X className="h-5 w-5" strokeWidth={2.5} />
         </button>
 
-        {/* Product content */}
-        <div className="flex-1 overflow-y-auto">
-          <div className="flex flex-col sm:flex-row">
-            {/* Image */}
-            <div className="relative flex aspect-square shrink-0 items-center justify-center bg-[#111111] sm:aspect-auto sm:min-h-[380px] sm:w-1/2">
-              {product.imageUrl ? (
+        {/* Scrollable product content */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {/* Mobile drag handle */}
+          <div className="flex justify-center bg-white pb-1 pt-2.5 sm:hidden">
+            <div className="h-1 w-10 rounded-full bg-neutral-300" />
+          </div>
+
+          <div className="flex min-w-0 flex-col sm:flex-row">
+            {/* Image — uniform off-white stage, same treatment as cards */}
+            <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-[#f6f6f4] sm:aspect-auto sm:min-h-[460px] sm:w-[46%]">
+              {showImage ? (
                 <img
                   src={product.imageUrl}
                   alt={product.name}
-                  className="h-full w-full object-contain p-6"
+                  onError={() => setImageFailed(true)}
+                  className={`absolute inset-0 h-full w-full object-contain p-6 sm:p-10 ${
+                    !product.inStock ? "grayscale" : ""
+                  }`}
                 />
               ) : (
-                <Package className="h-20 w-20 text-[#333]" />
-              )}
-
-              {!product.inStock && (
-                <div className="absolute left-4 top-4">
-                  <span className="bg-[#c2202f] px-2.5 py-1 font-['Orbitron'] text-[10px] font-bold uppercase tracking-wider text-white">
-                    Sold out
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <span className="font-display flex h-20 w-20 items-center justify-center rounded-full border-2 border-neutral-300 text-4xl font-extrabold text-neutral-400">
+                    {brandInitial}
+                  </span>
+                  <span className="max-w-full truncate text-[11px] font-bold uppercase tracking-[0.18em] text-neutral-400">
+                    {product.brand || "The Diet Store"}
                   </span>
                 </div>
               )}
+
+              {!product.inStock ? (
+                <span className="absolute left-0 top-4 bg-neutral-950 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">
+                  Sold out
+                </span>
+              ) : discount > 0 ? (
+                <span className="absolute left-0 top-4 bg-[#c2202f] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">
+                  {discount}% off
+                </span>
+              ) : null}
             </div>
 
             {/* Information */}
-            <div className="flex flex-col p-5 sm:w-1/2 sm:p-7">
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#c2202f]">
-                {product.brand} · {product.category}
+            <div className="flex min-w-0 flex-col px-5 pb-6 pt-5 sm:w-[54%] sm:px-8 sm:py-8">
+              <p className="eyebrow max-w-full truncate pr-12 !text-[11px]">
+                {product.brand || "The Diet Store"}
+                {product.category ? (
+                  <span className="text-neutral-400"> · {product.category}</span>
+                ) : null}
               </p>
 
-              <h2 className="mb-3 font-['Orbitron'] text-lg font-normal uppercase leading-snug tracking-[0.1em] text-white sm:text-xl">
+              <h2 className="font-display mt-2 break-words text-[clamp(1.7rem,7.5vw,2.6rem)] font-extrabold uppercase leading-[1.02] tracking-tight text-neutral-950">
                 {product.name}
               </h2>
 
-              <p className="mb-5 text-sm leading-relaxed text-[#999999]">
-                {product.description}
-              </p>
-
               {/* Price */}
-              <div className="mb-5">
+              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {hasPrice ? (
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="text-xl font-semibold text-white">
+                  <>
+                    <span className="text-3xl font-extrabold tracking-tight text-neutral-950">
                       {formatPrice(price)}
                     </span>
-
                     {hasMrp && (
                       <>
-                        <span className="text-sm text-[#999999] line-through">
+                        <span className="text-base text-neutral-400 line-through">
                           {formatPrice(mrp)}
                         </span>
-
-                        <span className="text-xs font-medium text-[#25D366]">
-                          {Math.round((1 - price / mrp) * 100)}% OFF
+                        <span className="bg-[#c2202f] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+                          {discount}% off
+                        </span>
+                        <span className="w-full text-xs font-semibold text-[#1d7a3a] sm:w-auto">
+                          You save {formatPrice(mrp - price)}
                         </span>
                       </>
                     )}
-                  </div>
+                  </>
                 ) : (
-                  <p className="text-sm text-[#999999]">
-                    Price on request
-                  </p>
+                  <span className="text-base font-semibold text-neutral-500">
+                    Price on request — WhatsApp par poochho
+                  </span>
                 )}
               </div>
+              <p className="mt-1 text-xs text-neutral-500">
+                MRP inclusive of all taxes. GST bill ke saath.
+              </p>
 
-              {/* Product details */}
-              {(product.servings || product.weight || product.expiryDate || product.sku) && (
-                <div className="mb-5 grid grid-cols-2 gap-3 text-xs">
-                  {product.weight && (
-                    <div className="border border-[#2b2a27] px-3 py-2">
-                      <p className="mb-0.5 uppercase tracking-wider text-[#999999]">
-                        Weight
-                      </p>
-                      <p className="text-white">{product.weight}</p>
-                    </div>
-                  )}
+              {shortText && (
+                <p className="mt-4 text-[15px] leading-relaxed text-neutral-700">
+                  {shortText}
+                </p>
+              )}
 
-                  {product.servings && (
-                    <div className="border border-[#2b2a27] px-3 py-2">
-                      <p className="mb-0.5 uppercase tracking-wider text-[#999999]">
-                        Servings
-                      </p>
-                      <p className="text-white">{product.servings}</p>
-                    </div>
-                  )}
-{product.expiryDate && (
-  <div className="border border-[#2b2a27] px-3 py-2">
-    <p className="mb-0.5 uppercase tracking-wider text-[#999999]">
-      Expiry Date
-    </p>
-    <p className="text-white">{product.expiryDate}</p>
-  </div>
-)}
-                  <div className="border border-[#2b2a27] px-3 py-2">
-                    <p className="mb-0.5 uppercase tracking-wider text-[#999999]">
-                      Availability
+              {entry && entry.points.length > 0 && (
+                <ul className="mt-4 space-y-2">
+                  {entry.points.map((point) => (
+                    <li
+                      key={point}
+                      className="flex items-start gap-2 text-sm leading-snug text-neutral-700"
+                    >
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#c2202f]"
+                        strokeWidth={3}
+                      />
+                      <span className="min-w-0">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* Facts grid */}
+              <div className="mt-5 grid grid-cols-2 gap-px border border-neutral-200 bg-neutral-200">
+                {facts.map((fact) => (
+                  <div key={fact.label} className="min-w-0 bg-[#fafafa] px-3.5 py-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-500">
+                      {fact.label}
                     </p>
                     <p
-                      className={
-                        product.inStock ? "text-[#25D366]" : "text-[#c2202f]"
-                      }
+                      className={`mt-1 break-words text-sm font-bold ${
+                        fact.tone ?? "text-neutral-950"
+                      }`}
                     >
-                      {product.inStock ? "In stock" : "Sold out"}
+                      {fact.value}
                     </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Long description */}
+              {longParts.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="font-display text-lg font-extrabold uppercase tracking-wide text-neutral-950">
+                    Product details
+                  </h3>
+                  <div className="mt-2 space-y-2.5">
+                    {longParts.map((part, i) => (
+                      <p key={i} className="text-sm leading-relaxed text-neutral-600">
+                        {part}
+                      </p>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* Tags */}
+              {entry?.usage && (
+                <div className="mt-5 border-l-4 border-[#c2202f] bg-[#fdf3f4] px-4 py-3">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c2202f]">
+                    How to use
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-neutral-700">
+                    {entry.usage}
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-5 flex items-start gap-2.5 text-sm text-neutral-600">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#c2202f]" />
+                <p className="leading-relaxed">
+                  100% genuine, sealed pack. Batch, expiry aur importer detail
+                  store par check karke lo — GST &amp; FSSAI registered store, Jind.
+                </p>
+              </div>
+
               {Array.isArray(product.tags) && product.tags.length > 0 && (
-                <div className="mb-6 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-wrap gap-2">
                   {product.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="border border-[#2b2a27] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[#999999]"
+                      className="border border-neutral-300 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
               )}
-
-              {/* Cart quantity selector */}
-              <div className="mt-auto">
-                {product.inStock && hasPrice ? (
-                  cartItem ? (
-                    <div className="flex w-full items-center justify-between border border-[#c2202f] bg-[#171010] px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          changeQuantity(cartItem.quantity - 1)
-                        }
-                        aria-label="Decrease quantity"
-                        className="flex h-9 w-9 cursor-pointer items-center justify-center text-white transition-colors hover:text-[#c2202f]"
-                      >
-                        <Minus size={18} />
-                      </button>
-
-                      <span className="flex items-center gap-2 text-sm font-semibold text-white">
-                        <ShoppingCart
-                          size={16}
-                          className="text-[#c2202f]"
-                        />
-                        {cartItem.quantity}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          changeQuantity(cartItem.quantity + 1)
-                        }
-                        disabled={cartItem.quantity >= MAX_QTY}
-                        aria-label="Increase quantity"
-                        className="flex h-9 w-9 cursor-pointer items-center justify-center text-white transition-colors hover:text-[#c2202f] disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <Plus size={18} />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleAddToCart}
-                      className="flex w-full cursor-pointer items-center justify-center gap-2 border border-[#c2202f] bg-[#c2202f] py-3 font-['Orbitron'] text-xs uppercase tracking-wider text-white transition-colors hover:bg-[#de3746]"
-                    >
-                      <ShoppingCart size={16} />
-                      Add to Cart
-                    </button>
-                  )
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="w-full cursor-not-allowed border border-[#2b2a27] bg-[#2b2a27] py-3 font-['Orbitron'] text-xs uppercase tracking-wider text-[#999999]"
-                  >
-                    {!product.inStock ? "Sold Out" : "Price Unavailable"}
-                  </button>
-                )}
-
-                <p className="mt-2 text-center text-[10px] text-[#777777]">
-                  {cartItem
-                    ? "Quantity updated in your shopping cart."
-                    : "Add this product to your shopping cart."}
-                </p>
-              </div>
             </div>
           </div>
+        </div>
+
+        {/* Sticky action footer */}
+        <div className="shrink-0 border-t border-neutral-200 bg-white px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] sm:px-6">
+          <div className="flex items-stretch gap-2">
+            <PriceAndBuy
+              variant="light"
+              layout="row"
+              showPrice={false}
+              product={{ ...product, productId: product.id }}
+            />
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Ask about this product on WhatsApp"
+              className="flex min-h-[48px] w-12 shrink-0 items-center justify-center border border-[#1d7a3a] text-[#1d7a3a] transition-colors hover:bg-[#1d7a3a] hover:text-white"
+            >
+              <MessageCircle className="h-5 w-5" />
+            </a>
+          </div>
+          <p className="mt-2 text-center text-[11px] text-neutral-500">
+            Doubt hai? WhatsApp par photo bhej kar confirm kar lo.
+          </p>
         </div>
       </div>
     </div>

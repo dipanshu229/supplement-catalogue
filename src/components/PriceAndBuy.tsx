@@ -90,9 +90,18 @@ export const formatPrice = (value: number) =>
 
 export default function PriceAndBuy({
   product,
+  variant = "dark",
+  layout = "stack",
+  showPrice = true,
 }: {
   product: PriceProduct;
+  variant?: "dark" | "light";
+  /** "row" puts Add to Cart + Buy Now side by side (product modal footer). */
+  layout?: "stack" | "row";
+  showPrice?: boolean;
 }) {
+  const light = variant === "light";
+  const row = layout === "row";
   const { addToCart, items, updateQuantity } = useCart();
 
   const [loading, setLoading] = useState(false);
@@ -354,36 +363,36 @@ export default function PriceAndBuy({
   };
 
   return (
-    <div className="mb-2">
-      {hasPrice ? (
+    <div className={row ? "min-w-0 flex-1" : "mb-2"}>
+      {showPrice && (hasPrice ? (
         <div className="mb-2 flex items-baseline gap-2">
-          <span className="text-base font-semibold text-white">
+          <span className={`text-lg font-bold ${light ? "text-neutral-950" : "text-white"}`}>
             {formatPrice(price)}
           </span>
 
           {hasMrp && (
             <>
-              <span className="text-xs text-[#999999] line-through">
+              <span className={`text-xs line-through ${light ? "text-neutral-400" : "text-[#999999]"}`}>
                 {formatPrice(mrp)}
               </span>
 
-              <span className="text-[10px] font-medium text-[#25D366]">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#c2202f]">
                 {Math.round((1 - price / mrp) * 100)}% off
               </span>
             </>
           )}
         </div>
       ) : (
-        <p className="mb-2 text-xs text-[#999999]">
+        <p className={`mb-2 text-xs ${light ? "text-neutral-500" : "text-[#999999]"}`}>
           Price on request
         </p>
-      )}
+      ))}
 
       {canBuy ? (
-        <>
+        <div className={row ? "flex items-stretch gap-2" : undefined}>
           {cartItem ? (
             <>
-              <div className="mb-2 flex w-full items-center justify-between border border-[#c2202f] bg-[#171010] px-3 py-1.5">
+              <div className={`${row ? "flex-1 px-1 py-0" : "mb-2 w-full px-3 py-1.5"} flex items-center justify-between border border-[#c2202f] ${light ? "bg-red-50" : "bg-[#171010]"}`}>
                 <button
                   type="button"
                   onClick={(event) =>
@@ -393,12 +402,12 @@ export default function PriceAndBuy({
                     )
                   }
                   aria-label="Decrease quantity"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center text-white transition-colors hover:text-[#c2202f]"
+                  className={`flex h-8 w-8 cursor-pointer items-center justify-center transition-colors hover:text-[#c2202f] ${light ? "text-neutral-950" : "text-white"}`}
                 >
                   <Minus size={16} />
                 </button>
 
-                <span className="flex items-center gap-2 text-xs font-semibold text-white">
+                <span className={`flex items-center gap-2 text-xs font-semibold ${light ? "text-neutral-950" : "text-white"}`}>
                   <ShoppingCart
                     size={14}
                     className="text-[#c2202f]"
@@ -418,13 +427,13 @@ export default function PriceAndBuy({
                     cartItem.quantity >= maxQuantity
                   }
                   aria-label="Increase quantity"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center text-white transition-colors hover:text-[#c2202f] disabled:cursor-not-allowed disabled:opacity-30"
+                  className={`flex h-8 w-8 cursor-pointer items-center justify-center transition-colors hover:text-[#c2202f] disabled:cursor-not-allowed disabled:opacity-30 ${light ? "text-neutral-950" : "text-white"}`}
                 >
                   <Plus size={16} />
                 </button>
               </div>
 
-              <p className="mb-2 text-center text-xs text-gray-400">
+              <p className={`${row ? "hidden" : "mb-2"} text-center text-xs ${light ? "text-neutral-500" : "text-gray-400"}`}>
                 {remainingStock > 0
                   ? `${remainingStock} unit(s) remaining`
                   : "Maximum available quantity reached"}
@@ -434,7 +443,7 @@ export default function PriceAndBuy({
             <button
               type="button"
               onClick={handleAddToCart}
-              className="mb-2 flex w-full cursor-pointer items-center justify-center gap-2 border border-[#c2202f] bg-transparent py-2.5 text-center font-['Orbitron'] text-xs uppercase tracking-wider text-white transition-colors hover:bg-[#c2202f]/15"
+              className={`${row ? "min-h-[48px] flex-1 px-2" : "mb-2 w-full"} flex cursor-pointer items-center justify-center gap-2 border py-2.5 text-center text-xs font-bold uppercase tracking-[0.14em] transition-colors ${light ? "border-neutral-950 text-neutral-950 hover:bg-neutral-950 hover:text-white" : "border-[#c2202f] text-white hover:bg-[#c2202f]/15"}`}
             >
               <ShoppingCart size={15} />
               Add to Cart
@@ -445,16 +454,16 @@ export default function PriceAndBuy({
             type="button"
             onClick={handleBuy}
             disabled={loading}
-            className="mb-2 block w-full cursor-pointer bg-[#c2202f] py-2.5 text-center font-['Orbitron'] text-xs uppercase tracking-wider text-white transition-colors hover:bg-[#de3746] disabled:cursor-wait disabled:opacity-60"
+            className={`${row ? "min-h-[48px] flex-1 px-2" : "mb-2 block w-full"} cursor-pointer bg-[#c2202f] py-2.5 text-center text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#de3746] disabled:cursor-wait disabled:opacity-60`}
           >
             {loading ? "Please wait..." : "Buy Now"}
           </button>
-        </>
+        </div>
       ) : (
         <button
           type="button"
           disabled
-          className="mb-2 block w-full cursor-not-allowed bg-[#2b2a27] py-2.5 text-center font-['Orbitron'] text-xs uppercase tracking-wider text-[#999999]"
+          className={`${row ? "min-h-[48px] w-full" : "mb-2 block w-full"} cursor-not-allowed py-2.5 text-center text-xs font-bold uppercase tracking-[0.14em] ${light ? "bg-neutral-200 text-neutral-500" : "bg-[#2b2a27] text-[#999999]"}`}
         >
           {!product.inStock || availableStock === 0
             ? "Sold Out"
