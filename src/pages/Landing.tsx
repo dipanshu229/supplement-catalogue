@@ -148,8 +148,8 @@ const authenticityChecks = [
   { icon: PackageCheck, title: "Sealed pack, always", text: "Factory seal intact on every tub, jar and box we hand over." },
   { icon: ReceiptText, title: "Batch & importer check", text: "Batch number, expiry and importer details checked before it reaches the shelf." },
   { icon: QrCode, title: "Scratch / QR verification", text: "Where the brand provides a scratch code or QR, verify it in store before you pay." },
-  { icon: BadgeCheck, title: "GST & FSSAI registered store", text: "A registered Jind store with two retail locations — bill ke saath, bharose ke saath." },
-  { icon: MessageCircle, title: "WhatsApp par seedhi baat", text: "Photo, batch ya price confirm karna ho to WhatsApp par pooch lo, jawab milega." },
+  { icon: BadgeCheck, title: "GST & FSSAI registered store", text: "A registered Jind store with two retail locations — proper bill, complete trust." },
+  { icon: MessageCircle, title: "Straight answers on WhatsApp", text: "Send a photo to confirm the product, batch or price — we will reply on WhatsApp." },
 ];
 
 const pillars = [
@@ -243,10 +243,10 @@ export default function Landing() {
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-14 pt-40 sm:px-6 sm:pb-20 lg:px-10">
           <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={0}>
             <p className="eyebrow max-w-full !tracking-[0.18em] sm:!tracking-[0.28em]">The Diet Store · Jind, Haryana</p>
-            <h1 className="font-display mt-3 max-w-full text-[clamp(2.35rem,10.8vw,3.6rem)] font-extrabold uppercase leading-[0.95] tracking-tight [overflow-wrap:break-word] sm:max-w-3xl sm:text-7xl lg:text-8xl">
-              Fake se door.
+            <h1 className="font-display mt-3 max-w-full text-[clamp(2.1rem,9.6vw,3.4rem)] font-extrabold uppercase leading-[0.95] tracking-tight [overflow-wrap:break-word] sm:max-w-3xl sm:text-7xl lg:text-8xl">
+              Stay away from fake.
               <br />
-              <span className="text-[#c2202f]">Performance</span> ke kareeb.
+              Stay close to <span className="text-[#c2202f]">real performance.</span>
             </h1>
             <p className="mt-4 max-w-md text-base text-white/85 sm:text-lg">
               100% genuine imported supplements — sealed, traceable and priced
@@ -380,7 +380,7 @@ export default function Landing() {
       {/* ── Brands we stock ── */}
       <section className="border-t border-neutral-200 bg-[#f6f6f4] py-14 text-neutral-950 sm:py-20">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          <p className="eyebrow">International brands, Jind mein</p>
+          <p className="eyebrow">International brands, now in Jind</p>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <h2 className="font-display max-w-full text-4xl font-extrabold uppercase leading-none sm:text-5xl">
               Brands we stock
@@ -403,7 +403,7 @@ export default function Landing() {
 
           {/* Shop by budget */}
           <div className="mt-12">
-            <p className="eyebrow">Budget ke hisaab se</p>
+            <p className="eyebrow">Find your fit</p>
             <h3 className="font-display mt-2 text-3xl font-extrabold uppercase leading-none sm:text-4xl">
               Shop by budget
             </h3>
@@ -444,9 +444,9 @@ export default function Landing() {
 
           {/* Authenticity checklist */}
           <div className="mt-14 bg-neutral-950 p-5 text-white sm:p-8 lg:p-10">
-            <p className="eyebrow">Asli ki pehchan</p>
+            <p className="eyebrow">How to spot the genuine</p>
             <h3 className="font-display mt-2 max-w-full text-3xl font-extrabold uppercase leading-none sm:text-4xl">
-              Har product, check karke
+              Every product, checked
             </h3>
             <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {authenticityChecks.map((item) => {
@@ -481,7 +481,7 @@ export default function Landing() {
           <div className="flex flex-col justify-center px-4 py-14 sm:px-6 lg:px-14 lg:py-20">
             <p className="eyebrow">Our store</p>
             <h2 className="font-display mt-2 text-4xl font-extrabold uppercase leading-[0.95] sm:text-5xl">
-              Jind ka apna
+              Jind&apos;s own
               <br />
               supplement store
             </h2>
