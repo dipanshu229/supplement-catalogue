@@ -40,7 +40,7 @@ type CouponForm = {
   expires_at: string;
   is_active: boolean;
   class: "public" | "specific";
-  description: string | null;
+  description: string;
   homepage_message: string;
 };
 

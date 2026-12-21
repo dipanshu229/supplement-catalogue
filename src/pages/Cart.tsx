@@ -659,7 +659,7 @@ const [couponsError, setCouponsError] = useState("");
                     />
 
                     <button
-                      onClick={handleApplyCoupon}
+                      onClick={() => handleApplyCoupon()}
                       disabled={
                         couponLoading || hasStockIssues
                       }
