@@ -131,7 +131,7 @@ export default function ProductDetail({
   ].filter(Boolean) as { label: string; value: string; tone?: string }[];
 
   const whatsappHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    `Hi The Diet Store Jind, mujhe is product ki detail chahiye: ${product.name}${hasPrice ? ` (${formatPrice(price)})` : ""}`,
+    `Hi The Diet Store Jind, please share details for this product: ${product.name}${hasPrice ? ` (${formatPrice(price)})` : ""}`,
   )}`;
 
   const handleClose = () => {
@@ -267,12 +267,12 @@ export default function ProductDetail({
                   </>
                 ) : (
                   <span className="text-base font-semibold text-neutral-500">
-                    Price on request — WhatsApp par poochho
+                    Price on request — ask on WhatsApp
                   </span>
                 )}
               </div>
               <p className="mt-1 text-xs text-neutral-500">
-                MRP inclusive of all taxes. GST bill ke saath.
+                MRP inclusive of all taxes. GST bill included.
               </p>
 
               {shortText && (
@@ -346,8 +346,8 @@ export default function ProductDetail({
               <div className="mt-5 flex items-start gap-2.5 text-sm text-neutral-600">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#c2202f]" />
                 <p className="leading-relaxed">
-                  100% genuine, sealed pack. Batch, expiry aur importer detail
-                  store par check karke lo — GST &amp; FSSAI registered store, Jind.
+                  100% genuine, sealed pack. Check batch, expiry and importer
+                  details in store — GST &amp; FSSAI registered store, Jind.
                 </p>
               </div>
 
@@ -387,7 +387,7 @@ export default function ProductDetail({
             </a>
           </div>
           <p className="mt-2 text-center text-[11px] text-neutral-500">
-            Doubt hai? WhatsApp par photo bhej kar confirm kar lo.
+            Not sure? Send a photo on WhatsApp and we will confirm.
           </p>
         </div>
       </div>
