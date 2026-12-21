@@ -315,6 +315,16 @@ const saveEdit = async (productId: string) => {
 
   const quantity = Math.floor(Number(stockValue));
 
+  if (
+    quantity > 0 &&
+    (editPrice.trim() === "" ||
+      !Number.isFinite(Number(editPrice)) ||
+      Number(editPrice) <= 0)
+  ) {
+    alert("Please enter a valid selling price above ₹0 for an in-stock product.");
+    return;
+  }
+
   const { data, error } = await supabase
     .from("keep_products")
     .update({
@@ -328,6 +338,8 @@ const saveEdit = async (productId: string) => {
         editMrp !== "" ? Number(editMrp) : null,
       "100475-The Diet Store-Price":
         editPrice !== "" ? Number(editPrice) : null,
+      // Keep legacy prices column in sync; checkout may read it.
+      prices: editPrice !== "" ? String(Number(editPrice)) : null,
       featured: editFeatured,
       expiry_date: editExpiryDate || null,
     })
@@ -465,6 +477,7 @@ setCustomCategoryGroup("");
       in_stock: Number(newStock) > 0,
       "100475-The Diet Store-MRP": newMrp !== "" ? Number(newMrp) : null,
       "100475-The Diet Store-Price": newPrice !== "" ? Number(newPrice) : null,
+      prices: newPrice !== "" ? String(Number(newPrice)) : null,
       featured: newFeatured,
     });
 
