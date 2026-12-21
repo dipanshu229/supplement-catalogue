@@ -75,6 +75,25 @@ function RouteSyncer() {
       { type: "iframe-route-change", path: location.pathname },
       "*",
     );
+    // Admin home-screen app: point manifest at /admin so the icon opens admin.
+    const isAdmin = location.pathname.startsWith("/admin");
+    const manifest = document.querySelector<HTMLLinkElement>(
+      'link[rel="manifest"]',
+    );
+    if (manifest) {
+      manifest.href = isAdmin
+        ? "/admin-manifest.webmanifest"
+        : "/manifest.webmanifest";
+    }
+    const appleTitle = document.querySelector<HTMLMetaElement>(
+      'meta[name="apple-mobile-web-app-title"]',
+    );
+    if (appleTitle) {
+      appleTitle.content = isAdmin ? "Diet Admin" : "Diet Store";
+    }
+    document.title = isAdmin
+      ? "Diet Store Admin"
+      : "The Diet Store Jind — Premium Supplements";
   }, [location.pathname]);
 
   useEffect(() => {
