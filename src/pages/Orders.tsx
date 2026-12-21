@@ -43,7 +43,112 @@ type Order = {
     city: string | null;
     state: string | null;
     pincode: string | null;
+    courier_name: string | null;
+    tracking_id: string | null;
+    delivery_status: string | null;
 };
+
+const COURIERS = ["Delhivery", "DTDC", "Blue Dart", "India Post", "Local Delivery"];
+const DELIVERY_STATUSES = ["Packed", "Shipped", "Out for Delivery", "Delivered"];
+
+function trackingLink(courier: string, trackingId: string) {
+    const id = encodeURIComponent(trackingId.trim());
+    const c = courier.trim().toLowerCase();
+    if (!id) return "";
+    if (c.includes("delhivery")) return `https://www.delhivery.com/track/package/${id}`;
+    if (c.includes("dtdc")) return `https://www.dtdc.in/tracking.asp?Cnno=${id}`;
+    if (c.includes("blue")) return `https://www.bluedart.com/tracking/${id}`;
+    if (c.includes("india post") || c.includes("post")) return `https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx`;
+    return "";
+}
+
+function whatsappTrackingUrl(order: Order, courier: string, trackingId: string, deliveryStatus: string) {
+    const rawPhone = (order.phone || order.customer_phone || "").replace(/\D/g, "");
+    const phone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    const link = trackingLink(courier, trackingId);
+    const lines = [
+        `Hello ${order.name || "Customer"},`,
+        "",
+        `Your order from The Diet Store Jind is ${deliveryStatus.toLowerCase()}.`,
+        `Order ID: ${order.razorpay_order_id}`,
+        order.product_name ? `Item: ${order.product_name} x ${order.quantity}` : "",
+        `Amount Paid: ${money(order.amount_paise, order.currency)}`,
+        courier ? `Courier: ${courier}` : "",
+        trackingId ? `Tracking ID: ${trackingId}` : "",
+        link ? `Track your order: ${link}` : "",
+        "",
+        "Thank you for shopping with The Diet Store Jind.",
+        "For any help, call or WhatsApp us at +91 82951 58184.",
+    ].filter(Boolean);
+    return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+function TrackingEditor({ order, onSaved }: { order: Order; onSaved: (id: string, patch: Partial<Order>) => void }) {
+    const [courier, setCourier] = useState(order.courier_name ?? "");
+    const [trackingId, setTrackingId] = useState(order.tracking_id ?? "");
+    const [deliveryStatus, setDeliveryStatus] = useState(order.delivery_status ?? "Packed");
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState("");
+    const customerPhone = order.phone || order.customer_phone;
+
+    const save = async () => {
+        setSaving(true);
+        setMessage("");
+        const patch = {
+            courier_name: courier.trim() || null,
+            tracking_id: trackingId.trim() || null,
+            delivery_status: deliveryStatus,
+        };
+        const { error } = await supabase.from("orders").update(patch).eq("id", order.id);
+        setSaving(false);
+        if (error) {
+            setMessage(`Save failed: ${error.message}`);
+            return;
+        }
+        onSaved(order.id, patch);
+        setMessage("Saved.");
+    };
+
+    const inputClass = "h-10 w-full bg-[#111111] border border-[#2b2a27] px-3 text-sm text-white placeholder:text-[#999999]/60 outline-none focus:border-[#c2202f]";
+
+    return (
+        <div className="mt-6 border-t border-[#2b2a27] pt-5">
+            <h3 className="text-xs uppercase tracking-wider text-[#c2202f] mb-4">Courier Tracking</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label className="block text-[10px] uppercase tracking-wider text-[#999999] mb-2">Courier Name</label>
+                    <input list={`couriers-${order.id}`} value={courier} onChange={(e) => setCourier(e.target.value)} placeholder="Delhivery / DTDC..." className={inputClass} />
+                    <datalist id={`couriers-${order.id}`}>
+                        {COURIERS.map((c) => <option key={c} value={c} />)}
+                    </datalist>
+                </div>
+                <div>
+                    <label className="block text-[10px] uppercase tracking-wider text-[#999999] mb-2">Tracking ID</label>
+                    <input value={trackingId} onChange={(e) => setTrackingId(e.target.value)} placeholder="Tracking / AWB number" className={inputClass} />
+                </div>
+                <div>
+                    <label className="block text-[10px] uppercase tracking-wider text-[#999999] mb-2">Delivery Status</label>
+                    <select value={deliveryStatus} onChange={(e) => setDeliveryStatus(e.target.value)} className={inputClass}>
+                        {DELIVERY_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+                    </select>
+                </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Button onClick={save} disabled={saving} className="bg-[#c2202f] text-white hover:bg-[#de3746]">
+                    {saving ? "Saving..." : "Save Tracking"}
+                </Button>
+                {customerPhone ? (
+                    <a href={whatsappTrackingUrl(order, courier, trackingId, deliveryStatus)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center bg-[#1d7a3a] px-4 text-sm font-medium text-white hover:bg-[#249a4a]">
+                        WhatsApp par bhejo
+                    </a>
+                ) : (
+                    <span className="text-xs text-[#999999]">Customer phone unavailable for WhatsApp.</span>
+                )}
+                {message && <span className="text-xs text-[#cccccc]">{message}</span>}
+            </div>
+        </div>
+    );
+}
 
 const money = (paise: number, currency = "INR") =>
     new Intl.NumberFormat("en-IN", {
@@ -230,6 +335,9 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                         "city",
                         "state",
                         "pincode",
+                        "courier_name",
+                        "tracking_id",
+                        "delivery_status",
                     ].join(",")
                 )
                                 .eq("status", "paid")
@@ -652,6 +760,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                                                     </div>
                                                 </div>
                                             </div>
+                                            <TrackingEditor order={order} onSaved={(id, patch) => setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)))} />
                                         </div>
                                     )}
                                 </section>
