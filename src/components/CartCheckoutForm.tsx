@@ -1,5 +1,6 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getCustomerProfile, saveCustomerProfile } from "@/lib/customer";
 import { createPortal } from "react-dom";
 import type { CustomerDetails } from "@/components/CheckoutForm";
 
@@ -101,6 +102,7 @@ export default function CartCheckoutForm({
   onClose,
 }: Props) {
   const [values, setValues] = useState<CustomerDetails>(loadSaved);
+  useEffect(() => { getCustomerProfile().then((p) => { if (p) setValues((v) => ({ ...v, ...Object.fromEntries(Object.entries(p).filter(([k, val]) => k !== "id" && val)) })); }).catch(() => {}); }, []);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -187,10 +189,8 @@ export default function CartCheckoutForm({
 
     // Save delivery information.
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(customer)
-      );
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(customer));
+      saveCustomerProfile(customer).catch(() => {});
     } catch {
       // Continue checkout if local storage is unavailable.
     }

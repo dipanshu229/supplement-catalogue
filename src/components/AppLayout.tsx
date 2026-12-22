@@ -433,6 +433,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     { label: "Home", path: "/" },
                     { label: "Catalogue", path: "/catalogue" },
                     { label: "Cart", path: "/cart" },
+                    { label: "My Account", path: "/account" },
                   ].map((link) => (
                     <button
                       key={link.path}
