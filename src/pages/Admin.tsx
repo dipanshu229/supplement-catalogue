@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Lock,
   LogOut,
   Package,
   Pencil,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import Orders from "@/pages/Orders";
+import AdminLogin from "@/components/AdminLogin";
 import { cn } from "@/lib/utils";
 
 // Shape the admin UI works with (mapped from the "keep_products" table).
@@ -94,14 +94,9 @@ export default function Admin() {
   const {
     isLoading: authLoading,
     isAuthenticated,
-    signIn,
+    user,
     signOut,
   } = useAuth();
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [isSigningIn, setIsSigningIn] = useState(false);
 
   const [products, setProducts] = useState<Product[] | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -257,32 +252,6 @@ const groupedCategories = useMemo(() => {
   return grouped;
 }, [categories]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSigningIn(true);
-    setLoginError("");
-
-    try {
-           await signIn(email, password);
-
-      const [p, o] = await Promise.all([
-        supabase.rpc("is_admin"),
-        supabase.rpc("is_orders_admin"),
-      ]);
-
-      if (p.data !== true && o.data !== true) {
-        await signOut();
-        setLoginError("This account does not have admin dashboard access.");
-      }
-    } catch (err) {
-      console.error("Sign-in error:", err);
-      setLoginError("Invalid email or password.");
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
-
-
   const handleLogout = async () => {
     await signOut();
   };
@@ -315,16 +284,6 @@ const saveEdit = async (productId: string) => {
 
   const quantity = Math.floor(Number(stockValue));
 
-  if (
-    quantity > 0 &&
-    (editPrice.trim() === "" ||
-      !Number.isFinite(Number(editPrice)) ||
-      Number(editPrice) <= 0)
-  ) {
-    alert("Please enter a valid selling price above ₹0 for an in-stock product.");
-    return;
-  }
-
   const { data, error } = await supabase
     .from("keep_products")
     .update({
@@ -338,8 +297,6 @@ const saveEdit = async (productId: string) => {
         editMrp !== "" ? Number(editMrp) : null,
       "100475-The Diet Store-Price":
         editPrice !== "" ? Number(editPrice) : null,
-      // Keep legacy prices column in sync; checkout may read it.
-      prices: editPrice !== "" ? String(Number(editPrice)) : null,
       featured: editFeatured,
       expiry_date: editExpiryDate || null,
     })
@@ -477,7 +434,6 @@ setCustomCategoryGroup("");
       in_stock: Number(newStock) > 0,
       "100475-The Diet Store-MRP": newMrp !== "" ? Number(newMrp) : null,
       "100475-The Diet Store-Price": newPrice !== "" ? Number(newPrice) : null,
-      prices: newPrice !== "" ? String(Number(newPrice)) : null,
       featured: newFeatured,
     });
 
@@ -528,74 +484,13 @@ setCustomCategoryGroup("");
   if (authLoading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <p className="text-sm text-[#999999]">Loading...</p>
+        <p className="text-sm text-[#999999]">Opening admin...</p>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center px-6">
-        <div className="w-full max-w-sm">
-          <div className="text-center mb-8">
-            <img
-              src={`${BASE}logoo.png`}
-              alt="TheDietStore"
-              className="h-14 w-auto mx-auto mb-4 object-contain"
-            />
-            <h1 className="font-['Orbitron'] text-2xl font-normal tracking-[0.15em] uppercase">
-              Admin Panel
-            </h1>
-            <p className="text-sm text-[#999999] mt-2">
-              Sign in to manage products
-            </p>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <Input
-                type="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-11 bg-[#111111] border-[#2b2a27] text-white placeholder:text-[#999999] focus-visible:border-[#c2202f]/40"
-                disabled={isSigningIn}
-                required
-              />
-            </div>
-            <div>
-              <Input
-                type="password"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-11 bg-[#111111] border-[#2b2a27] text-white placeholder:text-[#999999] focus-visible:border-[#c2202f]/40"
-                disabled={isSigningIn}
-                required
-              />
-            </div>
-            {loginError && (
-              <p className="text-sm text-[#c2202f]">{loginError}</p>
-            )}
-            <Button
-              type="submit"
-              className="w-full h-11 bg-[#c2202f] text-white hover:bg-[#de3746] font-medium cursor-pointer"
-              disabled={isSigningIn}
-            >
-              <Lock className="h-4 w-4 mr-2" />
-              {isSigningIn ? "Signing in..." : "Sign In"}
-            </Button>
-          </form>
-
-          <button
-            onClick={() => navigate("/")}
-            className="mt-6 text-xs text-[#999999] hover:text-white cursor-pointer w-full text-center"
-          >
-            ← Back to home
-          </button>
-        </div>
-      </div>
-    );
+    return <AdminLogin />;
   }
    if (access === null) {
     return (
@@ -612,9 +507,13 @@ setCustomCategoryGroup("");
   if (tabs.length === 0) {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-sm text-[#999999]">This account does not have admin access.</p>
+        <p className="text-sm text-[#999999]">
+          {user?.email ? `${user.email} does not have admin access.` : "This account does not have admin access."}
+          <br />
+          Sign out and sign in with the admin email.
+        </p>
         <Button onClick={handleLogout} className="bg-[#c2202f] text-white hover:bg-[#de3746]">
-          Sign out
+          Sign out &amp; use admin email
         </Button>
       </div>
     );

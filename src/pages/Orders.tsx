@@ -301,7 +301,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
         return () => {
             active = false;
         };
-    }, [authLoading, isAuthenticated]);
+    }, [authLoading, isAuthenticated, refreshKey]);
 
     const fetchOrders = useCallback(async () => {
         if (!isAdmin) return;
@@ -427,7 +427,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                     </p>
 
                     <Button
-                        onClick={() => navigate("/admin")}
+                        onClick={() => navigate("/admin?tab=orders")}
                         className="mt-6 bg-[#c2202f] text-white hover:bg-[#de3746]"
                     >
                         Go to Admin Login
@@ -468,7 +468,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                         </Button>
 
                         <Button
-                            onClick={() => navigate("/admin")}
+                            onClick={() => navigate("/admin?tab=orders")}
                             className="bg-[#c2202f] text-white hover:bg-[#de3746]"
                         >
                             Product Management
@@ -485,7 +485,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
             <header className="sticky top-0 z-40 border-b border-[#2b2a27] bg-black/90 backdrop-blur-xl">
                 <div className="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between gap-4">
                     <button
-                        onClick={() => navigate("/admin")}
+                        onClick={() => navigate("/admin?tab=orders")}
                         className="flex items-center gap-3 cursor-pointer"
                     >
                         <span className="font-['Orbitron'] text-sm sm:text-base tracking-[0.12em] uppercase">
