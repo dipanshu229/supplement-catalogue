@@ -26,6 +26,15 @@
 
 <body>
   <script>
+    // Admin home-screen app: use the admin manifest/title immediately
+    // on admin routes, before the app loads.
+    if (location.pathname.startsWith("/admin") || location.pathname === "/auth") {
+      document.querySelector('link[rel="manifest"]').href = "/admin-manifest.webmanifest";
+      document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Diet Admin";
+      document.title = "Diet Store Admin";
+    }
+  </script>
+  <script>
     // SPA redirect decode for GitHub Pages: /?/admin -> /admin
     (function (l) {
       if (l.search[1] === "/") {
