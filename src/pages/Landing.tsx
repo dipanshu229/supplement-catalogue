@@ -119,9 +119,6 @@ expiryDate: row.expiry_date ?? null,
   };
 }
 
-const WHATSAPP =
-  "https://wa.me/918295158184?text=Hi%20The%20Diet%20Store%20Jind%2C%20please%20share%20the%20price%20list.";
-
 const goalTiles = [
   { label: "Build Muscle", sub: "Whey & isolate protein", category: "Protein", image: `${BASE}hero-2.webp` },
   { label: "Train Harder", sub: "Pre-workout range", category: "Pre-Workout", image: `${BASE}hero-3.webp` },
@@ -260,14 +257,6 @@ export default function Landing() {
               >
                 Shop the catalogue <ArrowRight className="h-4 w-4" />
               </button>
-              <a
-                href={WHATSAPP}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-store w-full border border-white/50 bg-black/40 px-5 py-4 text-white backdrop-blur-sm hover:border-white hover:bg-white hover:text-black min-[480px]:w-auto sm:px-8"
-              >
-                <MessageCircle className="h-4 w-4" /> WhatsApp price list
-              </a>
             </div>
           </motion.div>
           <div className="mt-12 flex items-center justify-between">
@@ -521,12 +510,9 @@ export default function Landing() {
           <p className="mx-auto mt-4 max-w-xl text-base text-white/70">
             Muscle, strength, fat loss or everyday health — send us your goal
             and budget on WhatsApp and get a straight, honest recommendation
-            with today's price list.
+            with today's best price.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="btn-store bg-[#c2202f] px-8 py-4 text-white hover:bg-[#a81b29]">
-              <MessageCircle className="h-4 w-4" /> WhatsApp price list
-            </a>
             <button onClick={() => navigate("/catalogue")} className="btn-store border border-white/40 px-8 py-4 text-white hover:border-white hover:bg-white hover:text-black">
               View catalogue
             </button>
