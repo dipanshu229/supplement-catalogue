@@ -93,12 +93,14 @@ export default function PriceAndBuy({
   variant = "dark",
   layout = "stack",
   showPrice = true,
+  showPackagingNote = false,
 }: {
   product: PriceProduct;
   variant?: "dark" | "light";
   /** "row" puts Add to Cart + Buy Now side by side (product modal footer). */
   layout?: "stack" | "row";
   showPrice?: boolean;
+  showPackagingNote?: boolean;
 }) {
   const light = variant === "light";
   const row = layout === "row";
@@ -387,6 +389,12 @@ export default function PriceAndBuy({
           Price on request
         </p>
       ))}
+
+      {showPackagingNote && (
+        <p className="mb-2 border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] italic leading-snug text-amber-800">
+          Note: Product packaging may differ slightly from the photo shown.
+        </p>
+      )}
 
       {canBuy ? (
         <div className={row ? "flex items-stretch gap-2" : undefined}>

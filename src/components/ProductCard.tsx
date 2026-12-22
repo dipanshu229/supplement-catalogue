@@ -119,6 +119,7 @@ export default function ProductCard({
         <div className="mt-auto pt-3">
           <PriceAndBuy
             variant="light"
+            showPackagingNote
             product={{ ...product, productId: product.id }}
           />
         </div>
