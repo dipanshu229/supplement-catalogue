@@ -188,6 +188,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // Admin gets a clean full-screen panel: no store header/footer
+  // overlaying the login form or the dashboard.
+  if (
+    location.pathname.startsWith("/admin") ||
+    location.pathname === "/auth"
+  ) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="w-full max-w-full overflow-x-hidden">
       {/* Search Overlay */}
