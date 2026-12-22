@@ -351,6 +351,11 @@ export default function ProductDetail({
                 </p>
               </div>
 
+              <p className="mt-3 text-xs italic leading-relaxed text-neutral-500">
+                Note: Product packaging may differ slightly from the photo
+                shown.
+              </p>
+
               {Array.isArray(product.tags) && product.tags.length > 0 && (
                 <div className="mt-5 flex flex-wrap gap-2">
                   {product.tags.map((tag) => (
