@@ -17,6 +17,7 @@ type Props = {
   discount: number;
   total: number;
   couponCode: string;
+  freeGift?: boolean;
   onSubmit: (customer: CustomerDetails) => void | Promise<void>;
   onClose: () => void;
 };
@@ -98,6 +99,7 @@ export default function CartCheckoutForm({
   discount,
   total,
   couponCode,
+  freeGift = false,
   onSubmit,
   onClose,
 }: Props) {
@@ -278,6 +280,13 @@ export default function CartCheckoutForm({
               <span>Subtotal</span>
               <span>{formatPrice(subtotal)}</span>
             </div>
+
+            {freeGift && (
+              <div className="flex justify-between text-white">
+                <span>FREE TruNativ Everyday Protein 400g</span>
+                <span className="font-bold text-[#e04455]">FREE</span>
+              </div>
+            )}
 
             {couponCode && (
               <div className="flex justify-between text-green-500">

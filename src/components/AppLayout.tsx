@@ -297,8 +297,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Announcement bar + header */}
       <div className="fixed inset-x-0 top-0 z-50">
         <div className="overflow-hidden bg-[#c2202f] px-2 py-2 text-center text-[9px] font-bold uppercase tracking-[0.08em] text-white min-[400px]:text-[10px] sm:text-[11px] sm:tracking-[0.18em]">
-          <span className="whitespace-nowrap sm:hidden">100% Genuine Imported · GST &amp; FSSAI Registered</span>
-          <span className="hidden whitespace-nowrap sm:inline">100% Genuine Imported Supplements · GST &amp; FSSAI Registered · Jind, Haryana</span>
+          <span className="whitespace-nowrap sm:hidden">FREE TruNativ Protein above ₹9,999 · 100% Genuine</span>
+          <span className="hidden whitespace-nowrap sm:inline">FREE TruNativ Everyday Protein on orders above ₹9,999 · 100% Genuine · GST &amp; FSSAI Registered</span>
         </div>
         <div
           className={`transition-all duration-300 ${
