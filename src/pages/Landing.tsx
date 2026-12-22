@@ -18,6 +18,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase"; // adjust path to wherever your client lives
 import ProductDetail from "@/components/ProductDetail";
 import ProductCard from "@/components/ProductCard";
+import { FreeGiftBanner, OfferPopup } from "@/components/FreeGiftOffer";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -291,6 +292,9 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      <OfferPopup />
+      <FreeGiftBanner />
 
       {/* ── Shop by goal ── */}
       <section className="bg-black py-14 sm:py-20">
