@@ -432,14 +432,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <User className="h-4 w-4" />
                   {isLoggedIn ? "My Account" : "Login"}
                 </button>
-                <a
-                  href="https://wa.me/918295158184?text=Hi%20The%20Diet%20Store%20Jind%2C%20please%20share%20the%20price%20list."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-store ml-2 hidden shrink-0 whitespace-nowrap rounded-full bg-[#c2202f] px-5 py-2.5 text-white hover:bg-[#a81b29] lg:inline-flex"
-                >
-                  Price list
-                </a>
               </div>
             </div>
           </nav>
@@ -499,13 +491,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
               <div className="border-t border-[#2b2a27] p-5">
-                <a
-                  href="https://wa.me/918295158184?text=Hi%20The%20Diet%20Store%20Jind%2C%20please%20share%20the%20price%20list."
-                  target="_blank" rel="noopener noreferrer"
-                  className="btn-store w-full bg-[#c2202f] px-6 py-4 text-white hover:bg-[#a81b29]"
-                >
-                  <MessageCircle className="h-4 w-4" /> WhatsApp price list
-                </a>
                 <p className="mt-3 text-center text-xs uppercase tracking-wider text-white/50">
                   Near Dalamwala Hotel, Rajwaha Road, Jind
                 </p>
@@ -691,7 +676,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <a href="tel:+918295158184" className="flex min-h-[64px] flex-col items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] active:text-[#c2202f]">
               <Phone className="h-5 w-5" /> Call
             </a>
-            <a href="https://wa.me/918295158184?text=Hi%20The%20Diet%20Store%20Jind%2C%20please%20share%20the%20price%20list." target="_blank" rel="noopener noreferrer" className="flex min-h-[64px] flex-col items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#1d7a3a] active:text-[#c2202f]">
+            <a href="https://wa.me/918295158184" target="_blank" rel="noopener noreferrer" className="flex min-h-[64px] flex-col items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#1d7a3a] active:text-[#c2202f]">
               <MessageCircle className="h-5 w-5" /> WhatsApp
             </a>
             <button onClick={() => navigate("/catalogue")} className={`flex min-h-[64px] flex-col items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] active:text-[#c2202f] ${location.pathname === "/catalogue" ? "text-[#c2202f]" : ""}`}>
