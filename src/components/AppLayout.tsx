@@ -9,6 +9,7 @@ import {
   Search,
   ShoppingCart,
   Store,
+  User,
   X,
 } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
@@ -79,6 +80,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           })),
         );
       });
+  }, []);
+
+  // Customer auth state for header Login / My Account button
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setIsLoggedIn(Boolean(data.session?.user));
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsLoggedIn(Boolean(session?.user));
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
   // Search
@@ -391,6 +407,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       {itemCount > 99 ? "99+" : itemCount}
                     </span>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/account")}
+                  aria-label={isLoggedIn ? "My Account" : "Login"}
+                  className={`ml-1 inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors sm:px-4 sm:text-xs lg:ml-2 ${
+                    location.pathname === "/account"
+                      ? "border-[#c2202f] bg-[#c2202f] text-white"
+                      : scrolled
+                        ? "border-neutral-300 bg-white text-neutral-950 hover:border-[#c2202f] hover:text-[#c2202f]"
+                        : "border-white/40 bg-white/10 text-white backdrop-blur-md hover:border-[#c2202f] hover:bg-[#c2202f]"
+                  }`}
+                >
+                  <User className="h-4 w-4" />
+                  {isLoggedIn ? "My Account" : "Login"}
                 </button>
                 <a
                   href="https://wa.me/918295158184?text=Hi%20The%20Diet%20Store%20Jind%2C%20please%20share%20the%20price%20list."
