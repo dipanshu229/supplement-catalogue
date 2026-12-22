@@ -16,6 +16,7 @@ const Catalogue = lazy(() => import("./pages/Catalogue.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
 const Orders = lazy(() => import("./pages/Orders.tsx"));
 const Cart = lazy(() => import("./pages/Cart.tsx"));
+const Account = lazy(() => import("./pages/Account.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 function RouteLoading() {
@@ -124,6 +125,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/" element={<Landing />} />
                 <Route path="/catalogue" element={<Catalogue />} />
                 <Route path="/cart" element={<Cart />} />
+                <Route path="/account" element={<Account />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/admin/orders" element={<Orders />} />
                 <Route path="*" element={<NotFound />} />
