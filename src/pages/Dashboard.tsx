@@ -513,6 +513,10 @@ export default function Dashboard() {
             </>
           )}
         </div>
+
+        <p className="mt-14 border-t border-neutral-200 pt-5 text-center text-xs italic leading-relaxed text-neutral-500">
+          Note: Product packaging may differ slightly from the photo shown.
+        </p>
       </div>
     </div>
   );
