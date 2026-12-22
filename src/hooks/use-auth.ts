@@ -55,7 +55,7 @@ export function useAuth() {
     ): Promise<User> => {
         const { data, error } =
             await supabase.auth.signInWithPassword({
-                email: email.trim(),
+                email: email.trim().toLowerCase(),
                 password,
             });
 
