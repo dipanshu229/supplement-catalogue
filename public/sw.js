@@ -1,8 +1,8 @@
 // The Diet Store Jind — minimal service worker.
 // Network-first so prices/stock/pages are never stale; cache is only an
 // offline fallback for the app shell and static assets.
-const CACHE = "diet-store-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const CACHE = "diet-store-v2";
+const SHELL = ["/", "/manifest.webmanifest", "/admin-manifest.webmanifest", "/admin-app.html", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
