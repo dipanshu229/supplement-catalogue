@@ -17,6 +17,7 @@ const Admin = lazy(() => import("./pages/Admin.tsx"));
 const Orders = lazy(() => import("./pages/Orders.tsx"));
 const Cart = lazy(() => import("./pages/Cart.tsx"));
 const Account = lazy(() => import("./pages/Account.tsx"));
+const Auth = lazy(() => import("./pages/Auth.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 function RouteLoading() {
@@ -77,7 +78,9 @@ function RouteSyncer() {
       "*",
     );
     // Admin home-screen app: point manifest at /admin so the icon opens admin.
-    const isAdmin = location.pathname.startsWith("/admin");
+    const isAdmin =
+      location.pathname.startsWith("/admin") ||
+      location.pathname === "/auth";
     const manifest = document.querySelector<HTMLLinkElement>(
       'link[rel="manifest"]',
     );
@@ -128,6 +131,8 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/account" element={<Account />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/admin/orders" element={<Orders />} />
+                <Route path="/admin/login" element={<Auth />} />
+                <Route path="/auth" element={<Auth />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
