@@ -61,6 +61,7 @@ export default function ProductCard({
             src={product.imageUrl}
             alt={product.name}
             loading="lazy"
+            referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
             className={`absolute inset-0 h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-[1.04] sm:p-6 ${
               !product.inStock ? "grayscale" : ""

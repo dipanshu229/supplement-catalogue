@@ -204,6 +204,7 @@ export default function ProductDetail({
                 <img
                   src={product.imageUrl}
                   alt={product.name}
+                  referrerPolicy="no-referrer"
                   onError={() => setImageFailed(true)}
                   className={`absolute inset-0 h-full w-full object-contain p-6 sm:p-10 ${
                     !product.inStock ? "grayscale" : ""
