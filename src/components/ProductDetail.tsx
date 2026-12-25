@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { X, Check, MessageCircle, ShieldCheck } from "lucide-react";
+import { X, Check, MessageCircle, ShieldCheck, Share2 } from "lucide-react";
 import PriceAndBuy from "@/components/PriceAndBuy";
+import { productUrl } from "@/lib/productLink";
 
 type Product = {
   id: string;
@@ -65,6 +66,7 @@ export default function ProductDetail({
 }) {
   const [visible, setVisible] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [entry, setEntry] = useState<DescriptionEntry | null>(
     () => descriptionsCache?.[String(product.id)] ?? null,
   );
@@ -133,6 +135,32 @@ export default function ProductDetail({
   const whatsappHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     `Hi The Diet Store Jind, please share details for this product: ${product.name}${hasPrice ? ` (${formatPrice(price)})` : ""}`,
   )}`;
+
+  const handleShare = async () => {
+    const url = productUrl(product);
+    const shareData = {
+      title: `${product.name} — The Diet Store Jind`,
+      text: `${product.name}${hasPrice ? ` — ${formatPrice(price)}` : ""} at The Diet Store Jind. 100% genuine, sealed pack, GST bill.`,
+      url,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+      throw new Error("Web Share unavailable");
+    } catch (err) {
+      // User cancelled the share sheet — do nothing.
+      if (err instanceof Error && err.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(url);
+        setLinkCopied(true);
+        setTimeout(() => setLinkCopied(false), 2500);
+      } catch {
+        window.prompt("Copy this product link:", url);
+      }
+    }
+  };
 
   const handleClose = () => {
     setVisible(false);
@@ -382,6 +410,18 @@ export default function ProductDetail({
               showPrice={false}
               product={{ ...product, productId: product.id }}
             />
+            <button
+              onClick={handleShare}
+              aria-label="Share this product"
+              title="Share this product"
+              className="flex min-h-[48px] w-12 shrink-0 cursor-pointer items-center justify-center border border-neutral-950 text-neutral-950 transition-colors hover:bg-neutral-950 hover:text-white"
+            >
+              {linkCopied ? (
+                <Check className="h-5 w-5 text-[#1d7a3a]" strokeWidth={3} />
+              ) : (
+                <Share2 className="h-5 w-5" />
+              )}
+            </button>
             <a
               href={whatsappHref}
               target="_blank"
@@ -393,7 +433,9 @@ export default function ProductDetail({
             </a>
           </div>
           <p className="mt-2 text-center text-[11px] text-neutral-500">
-            Not sure? Send a photo on WhatsApp and we will confirm.
+            {linkCopied
+              ? "Product link copied — share it anywhere."
+              : "Not sure? Send a photo on WhatsApp and we will confirm."}
           </p>
         </div>
       </div>
