@@ -52,12 +52,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // Cart
   const { itemCount } = useCart();
 
-  // Products fetched from Supabase
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Search suggestions are fetched lazily the first time search is opened,
+  // instead of loading every product on every page view.
   const [allProducts, setAllProducts] = useState<
     SuggestionProduct[] | undefined
   >(undefined);
 
   useEffect(() => {
+    if (!searchOpen || allProducts !== undefined) return;
     supabase
       .from("keep_products")
       .select("productID, productName, brandName, categoryName, all_images_url")
@@ -80,7 +86,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           })),
         );
       });
-  }, []);
+  }, [searchOpen, allProducts]);
 
   // Customer auth state for header Login / My Account button
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -112,9 +118,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     document.body.style.overflow = drawerOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [drawerOpen]);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (searchOpen && searchInputRef.current) {

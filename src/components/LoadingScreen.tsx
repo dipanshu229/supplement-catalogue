@@ -131,7 +131,18 @@ function buildParticles(grid: number, tileSize: number): Particle[] {
 
 export function LoadingScreen() {
   const reduceMotion = useReducedMotion();
-  const [visible, setVisible] = useState(true);
+  // Brand animation only on the homepage, once per browser session.
+  // Deep links (product/catalogue/cart/admin) and repeat loads open instantly.
+  const [visible, setVisible] = useState(() => {
+    try {
+      if (window.location.pathname !== "/") return false;
+      if (sessionStorage.getItem("tds-intro-seen")) return false;
+      sessionStorage.setItem("tds-intro-seen", "1");
+      return true;
+    } catch {
+      return window.location.pathname === "/";
+    }
+  });
   const [phase, setPhase] = useState<Phase>("flip");
   const [{ grid, logoSize, tileSize, dpr }] = useState(getConfig);
 

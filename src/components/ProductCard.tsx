@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Check } from "lucide-react";
 import PriceAndBuy from "@/components/PriceAndBuy";
 
@@ -22,7 +22,7 @@ export type CardProduct = {
  * Storefront product card — white, sharp corners, thin border.
  * Price bottom-left, compact actions below via PriceAndBuy (light variant).
  */
-export default function ProductCard({
+function ProductCard({
   product,
   onSelect,
 }: {
@@ -61,6 +61,7 @@ export default function ProductCard({
             src={product.imageUrl}
             alt={product.name}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
             className={`absolute inset-0 h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-[1.04] sm:p-6 ${
@@ -128,3 +129,5 @@ export default function ProductCard({
     </article>
   );
 }
+
+export default memo(ProductCard);
