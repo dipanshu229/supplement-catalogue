@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   ArrowLeft,
@@ -14,6 +14,10 @@ import {
 import { useCart } from "../context/CartContext";
 import CartCheckoutForm from "../components/CartCheckoutForm";
 import OrderSuccessModal from "../components/OrderSuccessModal";
+import PaymentWhatsAppFallback, {
+  type PaymentIssue,
+  type PaymentIssueReason,
+} from "../components/PaymentWhatsAppFallback";
 import type { CustomerDetails } from "../components/CheckoutForm";
 import { FreeGiftProgress } from "../components/FreeGiftOffer";
 import { FREE_GIFT_IMAGE, FREE_GIFT_MRP, FREE_GIFT_NAME, isFreeGiftEligible } from "../lib/offer";
@@ -96,6 +100,10 @@ export default function Cart() {
   const [showCheckout, setShowCheckout] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentError, setPaymentError] = useState("");
+  const [paymentIssue, setPaymentIssue] = useState<PaymentIssue | null>(null);
+  // Razorpay can fire ondismiss after a successful payment too; this guard
+  // keeps the WhatsApp fallback from appearing once payment has gone through.
+  const paymentCompletedRef = useRef(false);
 
   const [availableCoupons, setAvailableCoupons] = useState<AvailableCoupon[]>([]);
 const [couponsLoading, setCouponsLoading] = useState(false);
@@ -310,6 +318,33 @@ const [couponsError, setCouponsError] = useState("");
 
     setPaymentLoading(true);
     setPaymentError("");
+    setPaymentIssue(null);
+    paymentCompletedRef.current = false;
+
+    const showWhatsAppFallback = (
+      reason: PaymentIssueReason,
+      extra?: Partial<PaymentIssue>
+    ) => {
+      if (paymentCompletedRef.current && reason !== "verification") return;
+      setPaymentIssue({
+        reason,
+        items: items.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+        })),
+        total,
+        discount,
+        couponCode: appliedCoupon || undefined,
+        freeGift,
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        deliveryLabel: `${customer.address1}${
+          customer.address2 ? `, ${customer.address2}` : ""
+        }, ${customer.city}, ${customer.state} - ${customer.pincode}`,
+        ...extra,
+      });
+    };
 
     try {
       if (!window.Razorpay) {
@@ -364,12 +399,15 @@ const [couponsError, setCouponsError] = useState("");
         modal: {
           ondismiss: () => {
             setPaymentLoading(false);
+            showWhatsAppFallback("dismissed");
           },
         },
 
         handler: async (
           paymentResponse: RazorpayPaymentResponse
         ) => {
+          paymentCompletedRef.current = true;
+          setPaymentIssue(null);
           try {
             const verification = await callFunction(
               "verify-razorpay-payment",
@@ -411,6 +449,9 @@ const [couponsError, setCouponsError] = useState("");
                 ? error.message
                 : "Payment verification failed. Please contact support."
             );
+            showWhatsAppFallback("verification", {
+              paymentId: paymentResponse.razorpay_payment_id,
+            });
           } finally {
             setPaymentLoading(false);
           }
@@ -424,6 +465,9 @@ const [couponsError, setCouponsError] = useState("");
           failure?.error?.description ||
             "Payment failed. Please try again."
         );
+        showWhatsAppFallback("failed", {
+          errorMessage: failure?.error?.description || undefined,
+        });
 
         setPaymentLoading(false);
       });
@@ -435,6 +479,10 @@ const [couponsError, setCouponsError] = useState("");
           ? error.message
           : "Unable to start checkout."
       );
+      showWhatsAppFallback("error", {
+        errorMessage:
+          error instanceof Error ? error.message : undefined,
+      });
 
       setPaymentLoading(false);
     }
@@ -901,6 +949,18 @@ const [couponsError, setCouponsError] = useState("");
             setShowCheckout(false);
             setPaymentError("");
            }}
+        />
+      )}
+
+      {paymentIssue && (
+        <PaymentWhatsAppFallback
+          issue={paymentIssue}
+          onRetry={() => {
+            setPaymentIssue(null);
+            setPaymentError("");
+            setShowCheckout(true);
+          }}
+          onClose={() => setPaymentIssue(null)}
         />
       )}
     </div>
