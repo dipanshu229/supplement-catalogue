@@ -123,9 +123,9 @@ const goalTiles = [
   { label: "Build Muscle", sub: "Whey & isolate protein", category: "Protein", image: `${BASE}hero-2.webp` },
   { label: "Train Harder", sub: "Pre-workout range", category: "Pre-Workout", image: `${BASE}hero-3.webp` },
   { label: "Get Stronger", sub: "Creatine essentials", category: "Creatine", image: `${BASE}hero-4.webp` },
-  { label: "Gain Size", sub: "Mass gainers", category: "Mass Gainer", image: `${BASE}other1.jpg` },
+  { label: "Gain Size", sub: "Mass gainers", category: "Mass Gainer", image: `${BASE}other1.webp` },
   { label: "Recover Faster", sub: "Amino acids & recovery", category: "Amino Acids", image: `${BASE}hero-5.webp` },
-  { label: "Stay Well", sub: "Vitamins & daily health", category: "Multivitamin", image: `${BASE}other2.jpg` },
+  { label: "Stay Well", sub: "Vitamins & daily health", category: "Multivitamin", image: `${BASE}other2.webp` },
 ];
 
 
@@ -181,7 +181,7 @@ export default function Landing() {
     async function fetchFeatured() {
       const { data, error } = await supabase
         .from("keep_products")
-        .select("*")
+        .select('productID,productName,categoryName,brandName,shortDescription,longDescription,description,all_images_url,in_stock,stock_quantity,sku,featured,"100475-The Diet Store-Price","100475-The Diet Store-MRP",weight,servings,expiry_date')
         .eq("featured", true)
         .eq("in_stock", true)
         .gt("stock_quantity", 0)
@@ -192,7 +192,7 @@ export default function Landing() {
         return;
       }
       if (isMounted)
-        setAllProducts((data ?? []).map(toProduct).filter((p) => p.inStock));
+        setAllProducts((data ?? []).map((row) => toProduct(row as unknown as KeepProductRow)).filter((p) => p.inStock));
     }
     fetchFeatured();
     return () => { isMounted = false; };
@@ -229,6 +229,8 @@ export default function Landing() {
             key={currentSlide}
             src={heroSlides[currentSlide].image}
             alt="The Diet Store Jind — genuine imported supplements"
+            fetchPriority={currentSlide === 0 ? "high" : "auto"}
+            decoding="async"
             initial={{ opacity: 0, scale: 1.04 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
@@ -307,7 +309,7 @@ export default function Landing() {
               onClick={() => navigate(`/catalogue?category=${encodeURIComponent(tile.category)}`)}
               className="group relative aspect-[3/4] w-[72vw] max-w-[300px] shrink-0 snap-start overflow-hidden text-left sm:w-[280px]"
             >
-              <img src={tile.image} alt={tile.label} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              <img src={tile.image} alt={tile.label} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5">
                 <div>
@@ -468,7 +470,7 @@ export default function Landing() {
       <section className="bg-black">
         <div className="mx-auto grid max-w-[1440px] lg:grid-cols-2">
           <div className="relative min-h-[320px] overflow-hidden lg:min-h-[560px]">
-            <img src={`${BASE}other4.jpg`} alt="Inside The Diet Store Jind" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={`${BASE}other4.webp`} alt="Inside The Diet Store Jind" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-black/30" />
           </div>
           <div className="flex flex-col justify-center px-4 py-14 sm:px-6 lg:px-14 lg:py-20">

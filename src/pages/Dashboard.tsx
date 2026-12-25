@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -249,33 +249,33 @@ export default function Dashboard() {
     setSearch(searchParam);
   }
 
-  // Fetch products from Supabase.
+  // Fetch products once; search/filter locally so typing does not refetch
+  // the whole catalogue from Supabase on every keystroke.
   useEffect(() => {
     let isMounted = true;
     async function fetchProducts() {
-      let query = supabase
+      const { data, error } = await supabase
         .from("keep_products")
-        .select("*")
+        .select(
+          'productID,productName,categoryName,brandName,shortDescription,longDescription,description,all_images_url,in_stock,stock_quantity,sku,featured,"100475-The Diet Store-Price","100475-The Diet Store-MRP",weight,servings,expiry_date'
+        )
         .order("productName", { ascending: true });
-      const term = search.replace(/[,()%]/g, " ").trim();
-      if (term) {
-        query = query.or(
-          `productName.ilike.%${term}%,brandName.ilike.%${term}%,description.ilike.%${term}%,shortDescription.ilike.%${term}%`
-        );
-      }
-      const { data, error } = await query;
       if (error) {
         console.error("Error fetching products:", error);
         if (isMounted) setProducts([]);
         return;
       }
       if (isMounted) {
-        setProducts((data ?? []).map((row) => toProduct(row as KeepProductRow)));
+        setProducts((data ?? []).map((row) => toProduct(row as unknown as KeepProductRow)));
       }
     }
     fetchProducts();
     return () => { isMounted = false; };
-  }, [search]);
+  }, []);
+
+  const handleSelect = useCallback((p: unknown) => {
+    setSelectedProduct(p as Product);
+  }, []);
 
   const allProducts = useMemo(() => products ?? [], [products]);
 
@@ -310,6 +310,13 @@ export default function Dashboard() {
 
   const filteredProducts = useMemo(() => {
     let list = allProducts;
+    const term = search.trim().toLowerCase();
+    if (term) {
+      list = list.filter((product) =>
+        [product.name, product.brand, product.category, product.description, product.shortDescription]
+          .some((value) => (value ?? "").toLowerCase().includes(term))
+      );
+    }
     if (!search.trim() && chip !== "All") {
       const targets = menuCategoryMap[chip] ?? [chip];
       list = list.filter((product) =>
@@ -496,7 +503,7 @@ export default function Dashboard() {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onSelect={(p) => setSelectedProduct(p as Product)}
+                    onSelect={handleSelect}
                   />
                 ))}
               </div>
