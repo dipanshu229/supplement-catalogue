@@ -1,10 +1,14 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ShoppingCart, Minus, Plus } from "lucide-react";
 import CheckoutForm, {
   type CustomerDetails,
 } from "@/components/CheckoutForm";
 import OrderSuccessModal from "@/components/OrderSuccessModal";
+import PaymentWhatsAppFallback, {
+  type PaymentIssue,
+  type PaymentIssueReason,
+} from "@/components/PaymentWhatsAppFallback";
 import { useCart } from "@/context/CartContext";
 
 declare global {
@@ -109,6 +113,10 @@ export default function PriceAndBuy({
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [stockMessage, setStockMessage] = useState("");
+  const [paymentIssue, setPaymentIssue] = useState<PaymentIssue | null>(null);
+  // Razorpay can fire ondismiss after a successful payment too; this guard
+  // keeps the WhatsApp fallback from appearing once payment has gone through.
+  const paymentCompletedRef = useRef(false);
 
   const [success, setSuccess] = useState<{
     paymentId: string;
@@ -255,6 +263,26 @@ export default function PriceAndBuy({
 
     setShowForm(false);
     setLoading(true);
+    setPaymentIssue(null);
+    paymentCompletedRef.current = false;
+
+    const showWhatsAppFallback = (
+      reason: PaymentIssueReason,
+      extra?: Partial<PaymentIssue>
+    ) => {
+      if (paymentCompletedRef.current && reason !== "verification") return;
+      setPaymentIssue({
+        reason,
+        items: [{ name: product.name, quantity, price }],
+        total: price * quantity,
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        deliveryLabel: `${customer.address1}${
+          customer.address2 ? `, ${customer.address2}` : ""
+        }, ${customer.city}, ${customer.state} - ${customer.pincode}`,
+        ...extra,
+      });
+    };
 
     try {
       const order = await callFunction<RazorpayOrderResponse>(
@@ -305,10 +333,15 @@ export default function PriceAndBuy({
         },
 
         modal: {
-          ondismiss: () => setLoading(false),
+          ondismiss: () => {
+            setLoading(false);
+            showWhatsAppFallback("dismissed");
+          },
         },
 
         handler: async (payment: RazorpayPaymentResponse) => {
+          paymentCompletedRef.current = true;
+          setPaymentIssue(null);
           try {
             const result = await callFunction<{
               verified: boolean;
@@ -322,9 +355,9 @@ export default function PriceAndBuy({
                 total: price * quantity,
               });
             } else {
-              alert(
-                "Payment verification was unsuccessful. Please contact the store before trying to pay again."
-              );
+              showWhatsAppFallback("verification", {
+                paymentId: payment.razorpay_payment_id,
+              });
             }
           } catch (error) {
             console.error(
@@ -332,33 +365,32 @@ export default function PriceAndBuy({
               error
             );
 
-            alert(
-              "Payment verification could not be confirmed. Do not pay again immediately. Contact the store with your payment ID: " +
-                payment.razorpay_payment_id
-            );
+            showWhatsAppFallback("verification", {
+              paymentId: payment.razorpay_payment_id,
+            });
           } finally {
             setLoading(false);
           }
         },
       });
 
-      razorpay.on("payment.failed", () => {
+      razorpay.on("payment.failed", (failure: any) => {
         setLoading(false);
-
-        alert(
-          "Payment failed. Please check the payment details or try again."
-        );
+        showWhatsAppFallback("failed", {
+          errorMessage: failure?.error?.description || undefined,
+        });
       });
 
       razorpay.open();
     } catch (error) {
       console.error("Create payment order error:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to start checkout. Please try again."
-      );
+      showWhatsAppFallback("error", {
+        errorMessage:
+          error instanceof Error
+            ? error.message
+            : "Unable to start checkout. Please try again.",
+      });
 
       setLoading(false);
     }
@@ -493,6 +525,17 @@ export default function PriceAndBuy({
           maxQuantity={maxQuantity}
           onSubmit={startPayment}
           onClose={() => setShowForm(false)}
+        />
+      )}
+
+      {paymentIssue && (
+        <PaymentWhatsAppFallback
+          issue={paymentIssue}
+          onRetry={() => {
+            setPaymentIssue(null);
+            setShowForm(true);
+          }}
+          onClose={() => setPaymentIssue(null)}
         />
       )}
 
