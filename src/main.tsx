@@ -3,7 +3,6 @@ import "./redirect.js";
 import { AppLayout } from "@/components/AppLayout";
 import { CartProvider } from "@/context/CartContext";
 import "@vly-ai/integrations";
-import { Toaster } from "@/components/ui/sonner";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import React, { StrictMode, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,6 +10,7 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 
 import "./index.css";
 
+const Toaster = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
 const Landing = lazy(() => import("./pages/Landing.tsx"));
 const Catalogue = lazy(() => import("./pages/Catalogue.tsx"));
 const ProductPage = lazy(() => import("./pages/ProductPage.tsx"));
@@ -141,7 +141,7 @@ createRoot(document.getElementById("root")!).render(
           </AppLayout>
         </CartProvider>
       </BrowserRouter>
-      <Toaster />
+      <Suspense fallback={null}><Toaster /></Suspense>
     </RootErrorBoundary>
   </StrictMode>,
 );
