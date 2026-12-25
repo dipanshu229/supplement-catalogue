@@ -13,6 +13,7 @@ import "./index.css";
 
 const Landing = lazy(() => import("./pages/Landing.tsx"));
 const Catalogue = lazy(() => import("./pages/Catalogue.tsx"));
+const ProductPage = lazy(() => import("./pages/ProductPage.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
 const Orders = lazy(() => import("./pages/Orders.tsx"));
 const Cart = lazy(() => import("./pages/Cart.tsx"));
@@ -127,6 +128,7 @@ createRoot(document.getElementById("root")!).render(
               <Routes>
                 <Route path="/" element={<Landing />} />
                 <Route path="/catalogue" element={<Catalogue />} />
+                <Route path="/product/:slug" element={<ProductPage />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="/account" element={<Account />} />
                 <Route path="/admin" element={<Admin />} />
