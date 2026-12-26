@@ -20,6 +20,7 @@ const Cart = lazy(() => import("./pages/Cart.tsx"));
 const Account = lazy(() => import("./pages/Account.tsx"));
 const Auth = lazy(() => import("./pages/Auth.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const Policies = lazy(() => import("./pages/Policies.tsx"));
 
 function RouteLoading() {
   return (
@@ -135,6 +136,11 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/admin/orders" element={<Orders />} />
                 <Route path="/admin/login" element={<Auth />} />
                 <Route path="/auth" element={<Auth />} />
+                <Route path="/policies" element={<Policies />} />
+                <Route path="/shipping-policy" element={<Policies initialSection="shipping" />} />
+                <Route path="/refund-policy" element={<Policies initialSection="returns" />} />
+                <Route path="/privacy-policy" element={<Policies initialSection="privacy" />} />
+                <Route path="/terms" element={<Policies initialSection="terms" />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
