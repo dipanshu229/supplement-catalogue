@@ -479,6 +479,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     </button>
                   ))}
                 </div>
+                <p className="eyebrow mt-8">Help &amp; Policies</p>
+                <div className="mt-3 grid grid-cols-1">
+                  {[
+                    { label: "Terms & Conditions", path: "/terms" },
+                    { label: "Shipping & Delivery", path: "/shipping-policy" },
+                    { label: "Returns & Refunds", path: "/refund-policy" },
+                    { label: "Privacy Policy", path: "/privacy-policy" },
+                  ].map((link) => (
+                    <button
+                      key={link.path}
+                      onClick={() => { setDrawerOpen(false); navigate(link.path); }}
+                      className={`flex items-center justify-between border-b border-[#2b2a27]/70 py-3 text-left text-[15px] transition-colors hover:text-white ${location.pathname === link.path ? "text-[#c2202f]" : "text-white/80"}`}
+                    >
+                      {link.label}
+                      <ArrowRight className="h-4 w-4 text-[#c2202f]" />
+                    </button>
+                  ))}
+                </div>
                 <p className="eyebrow mt-8">Shop by category</p>
                 <div className="mt-3 grid grid-cols-1">
                   {navCategories.map((cat) => (
@@ -548,30 +566,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   { label: "Home", path: "/" },
   { label: "Catalogue", path: "/catalogue" },
   { label: "Cart", path: "/cart" },
-  {
-  label: "Policies & Terms",
-  path: "https://dkzwzmfdialcmurnagfs.supabase.co/storage/v1/object/public/product/Policy%20pdf/%20policies%20pdf.pdf",
-  file: true,
-},
+  { label: "Shipping & Delivery", path: "/shipping-policy" },
+  { label: "Returns & Refunds", path: "/refund-policy" },
+  { label: "Privacy Policy", path: "/privacy-policy" },
+  { label: "Terms & Conditions", path: "/terms" },
 ].map((link) => (
   <li key={link.label}>
-    {link.file ? (
-      <a
-        href={link.path}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="cursor-pointer font-['Barlow'] text-[15px] text-[#999999] transition-colors hover:text-[#c2202f]"
-      >
-        {link.label}
-      </a>
-    ) : (
-      <button
-        onClick={() => navigate(link.path)}
-        className="cursor-pointer font-['Barlow'] text-[15px] text-[#999999] transition-colors hover:text-[#c2202f]"
-      >
-        {link.label}
-      </button>
-    )}
+    <button
+      onClick={() => navigate(link.path)}
+      className="cursor-pointer font-['Barlow'] text-[15px] text-[#999999] transition-colors hover:text-[#c2202f]"
+    >
+      {link.label}
+    </button>
   </li>
 ))}
               </ul>

@@ -9,6 +9,8 @@ import {
   Share2,
 } from "lucide-react";
 import PriceAndBuy from "@/components/PriceAndBuy";
+import ProductCard from "@/components/ProductCard";
+import { supabase } from "@/lib/supabase";
 import { productUrl } from "@/lib/productLink";
 
 type Product = {
@@ -68,9 +70,11 @@ const WHATSAPP_NUMBER = "918295158184";
 export default function ProductDetail({
   product,
   onClose,
+  onSelectProduct,
 }: {
   product: Product;
   onClose: () => void;
+  onSelectProduct?: (product: Product) => void;
 }) {
   const [visible, setVisible] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -82,6 +86,65 @@ export default function ProductDetail({
   const [entry, setEntry] = useState<DescriptionEntry | null>(
     () => descriptionsCache?.[String(product.id)] ?? null,
   );
+  const [related, setRelated] = useState<Product[]>([]);
+
+  // "You may also like" — same brand first, then same category,
+  // in-stock only, never the product itself.
+  useEffect(() => {
+    let cancelled = false;
+    setRelated([]);
+    (async () => {
+      const cols =
+        'productID,productName,categoryName,brandName,shortDescription,all_images_url,in_stock,stock_quantity,sku,featured,"100475-The Diet Store-Price","100475-The Diet Store-MRP",weight,servings,expiry_date';
+      const queries = [];
+      if (product.brand)
+        queries.push(
+          supabase.from("keep_products").select(cols)
+            .eq("brandName", product.brand).eq("in_stock", true)
+            .gt("stock_quantity", 0).neq("productID", product.id).limit(12),
+        );
+      if (product.category)
+        queries.push(
+          supabase.from("keep_products").select(cols)
+            .ilike("categoryName", `%${product.category}%`).eq("in_stock", true)
+            .gt("stock_quantity", 0).neq("productID", product.id).limit(12),
+        );
+      const results = await Promise.all(queries);
+      if (cancelled) return;
+      const seen = new Set<string>([String(product.id)]);
+      const mapped: Product[] = [];
+      for (const { data } of results) {
+        for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {
+          const id = String(row.productID);
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const clean = (v: unknown) =>
+            String(v ?? "").replace(/_x000d_/gi, " ").replace(/\s+/g, " ").trim();
+          mapped.push({
+            id,
+            name: clean(row.productName),
+            brand: clean(row.brandName),
+            category: clean(row.categoryName),
+            description: clean(row.shortDescription),
+            shortDescription: clean(row.shortDescription),
+            sku: clean(row.sku),
+            inStock: true,
+            stockQuantity: Number(row.stock_quantity ?? 0),
+            imageUrl: String(row.all_images_url ?? "").match(/https?:\/\/[^\s,|;"'[\]]+/)?.[0],
+            tags: [],
+            featured: Boolean(row.featured),
+            price: (row["100475-The Diet Store-Price"] as string) ?? undefined,
+            mrp: (row["100475-The Diet Store-MRP"] as string) ?? undefined,
+            weight: (row.weight as string) ?? undefined,
+            servings: (row.servings as string) ?? undefined,
+            expiryDate: (row.expiry_date as string) ?? null,
+          });
+        }
+      }
+      setRelated(mapped.slice(0, 8));
+    })().catch(() => { if (!cancelled) setRelated([]); });
+    return () => { cancelled = true; };
+  }, [product.id, product.brand, product.category]);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +256,7 @@ export default function ProductDetail({
         showCopiedFeedback();
       } else {
         // Last resort: let the user copy it manually.
-        window.prompt("Copy this product link:", url);
+        window.prompt("Copy this product URL:", url);
       }
     }
   };
@@ -494,6 +557,30 @@ export default function ProductDetail({
               )}
             </div>
           </div>
+          {/* You may also like */}
+          {related.length > 0 && (
+            <div className="border-t border-neutral-200 bg-[#f6f6f4] px-5 py-7 sm:px-8">
+              <p className="eyebrow !text-[11px]">Keep exploring</p>
+              <h3 className="font-display mt-1.5 text-2xl font-extrabold uppercase leading-none text-neutral-950 sm:text-3xl">
+                You may also like
+              </h3>
+              <div className="no-scrollbar -mx-5 mt-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8">
+                {related.map((item) => (
+                  <div key={item.id} className="w-[62vw] max-w-[240px] shrink-0 snap-start sm:w-[220px]">
+                    <ProductCard
+                      product={{ ...item, price: item.price != null ? String(item.price) : undefined, mrp: item.mrp != null ? String(item.mrp) : undefined }}
+                      onSelect={(p) => {
+                        if (onSelectProduct) {
+                          onSelectProduct(p as unknown as Product);
+                          document.querySelector('[role="dialog"] .overflow-y-auto')?.scrollTo({ top: 0 });
+                        }
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Sticky action footer */}
@@ -539,7 +626,7 @@ export default function ProductDetail({
                     <Link2 className="h-5 w-5 shrink-0" />
                     <span className="min-w-0">
                       <span className="block text-[12px] font-bold uppercase tracking-[0.12em]">
-                        Copy Link
+                        Copy URL
                       </span>
                       <span className="block text-[11px] normal-case tracking-normal opacity-60">
                         Paste the product link anywhere
