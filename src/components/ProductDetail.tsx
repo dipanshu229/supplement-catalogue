@@ -1,5 +1,13 @@
-import { useEffect, useState } from "react";
-import { X, Check, MessageCircle, ShieldCheck, Share2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  X,
+  Check,
+  ChevronDown,
+  Link2,
+  MessageCircle,
+  ShieldCheck,
+  Share2,
+} from "lucide-react";
 import PriceAndBuy from "@/components/PriceAndBuy";
 import { productUrl } from "@/lib/productLink";
 
@@ -67,6 +75,10 @@ export default function ProductDetail({
   const [visible, setVisible] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shareMenuRef = useRef<HTMLDivElement | null>(null);
+  const shareMenuOpenRef = useRef(false);
   const [entry, setEntry] = useState<DescriptionEntry | null>(
     () => descriptionsCache?.[String(product.id)] ?? null,
   );
@@ -136,7 +148,58 @@ export default function ProductDetail({
     `Hi The Diet Store Jind, please share details for this product: ${product.name}${hasPrice ? ` (${formatPrice(price)})` : ""}`,
   )}`;
 
+  const showCopiedFeedback = () => {
+    setLinkCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setLinkCopied(false), 2500);
+  };
+
+  // Copy Link lives inside the Share menu (owner asked for one merged
+  // Share button): explicit copy for pasting the link anywhere
+  // (Instagram caption/bio, WhatsApp status, etc.) — the native share
+  // sheet alone does not give the user a copyable link on every phone.
+  const handleCopyLink = async () => {
+    setShareMenuOpen(false);
+    const url = productUrl(product);
+    try {
+      if (navigator.clipboard?.writeText && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        showCopiedFeedback();
+        return;
+      }
+      throw new Error("Clipboard API unavailable");
+    } catch {
+      // Fallback: temporary textarea + execCommand (older browsers,
+      // non-secure contexts, denied clipboard permission).
+      const textarea = document.createElement("textarea");
+      textarea.value = url;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.top = "0";
+      textarea.style.left = "0";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      textarea.setSelectionRange(0, url.length);
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(textarea);
+      if (copied) {
+        showCopiedFeedback();
+      } else {
+        // Last resort: let the user copy it manually.
+        window.prompt("Copy this product link:", url);
+      }
+    }
+  };
+
   const handleShare = async () => {
+    setShareMenuOpen(false);
     const url = productUrl(product);
     const shareData = {
       title: `${product.name} — The Diet Store Jind`,
@@ -152,15 +215,41 @@ export default function ProductDetail({
     } catch (err) {
       // User cancelled the share sheet — do nothing.
       if (err instanceof Error && err.name === "AbortError") return;
-      try {
-        await navigator.clipboard.writeText(url);
-        setLinkCopied(true);
-        setTimeout(() => setLinkCopied(false), 2500);
-      } catch {
-        window.prompt("Copy this product link:", url);
-      }
+      // No share sheet (desktop etc.) — copying is the useful fallback.
+      await handleCopyLink();
     }
   };
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    setLinkCopied(false);
+    setShareMenuOpen(false);
+  }, [product.id]);
+
+  useEffect(() => {
+    shareMenuOpenRef.current = shareMenuOpen;
+  }, [shareMenuOpen]);
+
+  // Close the Share menu on any tap/click outside it.
+  useEffect(() => {
+    if (!shareMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        shareMenuRef.current &&
+        !shareMenuRef.current.contains(e.target as Node)
+      ) {
+        setShareMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [shareMenuOpen]);
 
   const handleClose = () => {
     setVisible(false);
@@ -174,7 +263,13 @@ export default function ProductDetail({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key !== "Escape") return;
+      // Escape closes the Share menu first, the modal only after that.
+      if (shareMenuOpenRef.current) {
+        setShareMenuOpen(false);
+        return;
+      }
+      handleClose();
     };
 
     window.addEventListener("keydown", onKey);
@@ -403,39 +498,106 @@ export default function ProductDetail({
 
         {/* Sticky action footer */}
         <div className="shrink-0 border-t border-neutral-200 bg-white px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] sm:px-6">
-          <div className="flex items-stretch gap-2">
-            <PriceAndBuy
-              variant="light"
-              layout="row"
-              showPrice={false}
-              product={{ ...product, productId: product.id }}
-            />
-            <button
-              onClick={handleShare}
-              aria-label="Share this product"
-              title="Share this product"
-              className="flex min-h-[48px] w-12 shrink-0 cursor-pointer items-center justify-center border border-neutral-950 text-neutral-950 transition-colors hover:bg-neutral-950 hover:text-white"
-            >
-              {linkCopied ? (
-                <Check className="h-5 w-5 text-[#1d7a3a]" strokeWidth={3} />
-              ) : (
-                <Share2 className="h-5 w-5" />
+          <PriceAndBuy
+            variant="light"
+            layout="row"
+            showPrice={false}
+            product={{ ...product, productId: product.id }}
+          />
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {/* Single merged Share button — opens a small menu with
+                Share (native share sheet) and Copy Link options. */}
+            <div ref={shareMenuRef} className="relative">
+              {shareMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Share options"
+                  className="absolute bottom-full left-0 z-30 mb-2 w-60 max-w-[calc(100vw-2rem)] border border-neutral-950 bg-white shadow-[0_16px_40px_rgba(0,0,0,0.22)]"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleShare}
+                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-950 hover:text-white"
+                  >
+                    <Share2 className="h-5 w-5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-[12px] font-bold uppercase tracking-[0.12em]">
+                        Share
+                      </span>
+                      <span className="block text-[11px] normal-case tracking-normal opacity-60">
+                        Send via WhatsApp, Instagram…
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleCopyLink}
+                    className="flex w-full cursor-pointer items-center gap-3 border-t border-neutral-200 px-4 py-3 text-left transition-colors hover:bg-neutral-950 hover:text-white"
+                  >
+                    <Link2 className="h-5 w-5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-[12px] font-bold uppercase tracking-[0.12em]">
+                        Copy Link
+                      </span>
+                      <span className="block text-[11px] normal-case tracking-normal opacity-60">
+                        Paste the product link anywhere
+                      </span>
+                    </span>
+                  </button>
+                </div>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setShareMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={shareMenuOpen}
+                aria-label="Share this product or copy its link"
+                title="Share this product or copy its link"
+                className={`flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 border px-2 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                  linkCopied
+                    ? "border-[#1d7a3a] bg-[#1d7a3a] text-white"
+                    : shareMenuOpen
+                      ? "border-neutral-950 bg-neutral-950 text-white"
+                      : "border-neutral-950 text-neutral-950 hover:bg-neutral-950 hover:text-white"
+                }`}
+              >
+                {linkCopied ? (
+                  <Check className="h-4 w-4 shrink-0" strokeWidth={3} />
+                ) : (
+                  <Share2 className="h-4 w-4 shrink-0" />
+                )}
+                {linkCopied ? "Copied!" : "Share"}
+                {!linkCopied && (
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 transition-transform ${
+                      shareMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                )}
+              </button>
+            </div>
             <a
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Ask about this product on WhatsApp"
-              className="flex min-h-[48px] w-12 shrink-0 items-center justify-center border border-[#1d7a3a] text-[#1d7a3a] transition-colors hover:bg-[#1d7a3a] hover:text-white"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 border border-[#1d7a3a] px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1d7a3a] transition-colors hover:bg-[#1d7a3a] hover:text-white"
             >
-              <MessageCircle className="h-5 w-5" />
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              WhatsApp
             </a>
           </div>
-          <p className="mt-2 text-center text-[11px] text-neutral-500">
+          <p
+            aria-live="polite"
+            className={`mt-2 text-center text-[11px] ${
+              linkCopied ? "font-semibold text-[#1d7a3a]" : "text-neutral-500"
+            }`}
+          >
             {linkCopied
-              ? "Product link copied — share it anywhere."
-              : "Not sure? Send a photo on WhatsApp and we will confirm."}
+              ? "Product link copied — paste it anywhere."
+              : "Tap Share to share this product or copy its link."}
           </p>
         </div>
       </div>
