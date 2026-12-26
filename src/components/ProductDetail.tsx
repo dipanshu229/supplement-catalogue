@@ -4,7 +4,6 @@ import {
   Check,
   ChevronDown,
   Link2,
-  MessageCircle,
   ShieldCheck,
   Share2,
 } from "lucide-react";
@@ -64,8 +63,6 @@ const formatPrice = (value: number) =>
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(value);
-
-const WHATSAPP_NUMBER = "918295158184";
 
 export default function ProductDetail({
   product,
@@ -207,31 +204,13 @@ export default function ProductDetail({
     },
   ].filter(Boolean) as { label: string; value: string; tone?: string }[];
 
-  // WhatsApp enquiry carries everything the store needs to identify the
-  // exact product without asking back: name, price, the shareable
-  // product-page URL and the product photo link. (wa.me links can only
-  // prefill text, so the photo travels as a link, not an attachment.)
-  const whatsappMessage = [
-    "Hi The Diet Store Jind, please share details for this product:",
-    "",
-    `Product: ${product.name}`,
-    `Price: ${hasPrice ? formatPrice(price) : "Price on request"}`,
-    `Product link: ${productUrl(product)}`,
-    ...(product.imageUrl ? [`Photo: ${product.imageUrl}`] : []),
-    "",
-    "Please confirm availability.",
-  ].join("\n");
-  const whatsappHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    whatsappMessage,
-  )}`;
-
   const showCopiedFeedback = () => {
     setLinkCopied(true);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setLinkCopied(false), 2500);
   };
 
-  // Copy Link lives inside the Share menu (owner asked for one merged
+  // Copy URL lives inside the Share menu (owner asked for one merged
   // Share button): explicit copy for pasting the link anywhere
   // (Instagram caption/bio, WhatsApp status, etc.) — the native share
   // sheet alone does not give the user a copyable link on every phone.
@@ -258,30 +237,25 @@ export default function ProductDetail({
       document.body.appendChild(textarea);
       textarea.focus();
       textarea.select();
-      textarea.setSelectionRange(0, url.length);
-      let copied = false;
       try {
-        copied = document.execCommand("copy");
-      } catch {
-        copied = false;
-      }
-      document.body.removeChild(textarea);
-      if (copied) {
+        const copied = document.execCommand("copy");
+        if (!copied) throw new Error("Copy command failed");
         showCopiedFeedback();
-      } else {
-        // Last resort: let the user copy it manually.
-        window.prompt("Copy this product URL:", url);
+      } catch {
+        // Last resort: let the user copy the URL manually.
+        window.prompt("Copy this product link:", url);
+      } finally {
+        document.body.removeChild(textarea);
       }
     }
   };
 
   const handleShare = async () => {
     setShareMenuOpen(false);
-    const url = productUrl(product);
     const shareData = {
-      title: `${product.name} — The Diet Store Jind`,
-      text: `${product.name}${hasPrice ? ` — ${formatPrice(price)}` : ""} at The Diet Store Jind. 100% genuine, sealed pack, GST bill.`,
-      url,
+      title: product.name,
+      text: `${product.name} — The Diet Store Jind`,
+      url: productUrl(product),
     };
     try {
       if (navigator.share) {
@@ -289,20 +263,15 @@ export default function ProductDetail({
         return;
       }
       throw new Error("Web Share unavailable");
-    } catch (err) {
+    } catch (error) {
       // User cancelled the share sheet — do nothing.
-      if (err instanceof Error && err.name === "AbortError") return;
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       // No share sheet (desktop etc.) — copying is the useful fallback.
       await handleCopyLink();
     }
   };
-
-  useEffect(
-    () => () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    },
-    [],
-  );
 
   useEffect(() => {
     setLinkCopied(false);
@@ -605,15 +574,15 @@ export default function ProductDetail({
             showPrice={false}
             product={{ ...product, productId: product.id }}
           />
-          <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className="mt-2">
             {/* Single merged Share button — opens a small menu with
                 Share (native share sheet) and Copy Link options. */}
-            <div ref={shareMenuRef} className="relative">
+            <div ref={shareMenuRef} className="relative w-full">
               {shareMenuOpen && (
                 <div
                   role="menu"
                   aria-label="Share options"
-                  className="absolute bottom-full left-0 z-30 mb-2 w-60 max-w-[calc(100vw-2rem)] border border-neutral-950 bg-white shadow-[0_16px_40px_rgba(0,0,0,0.22)]"
+                  className="absolute bottom-full left-0 z-30 mb-2 w-full max-w-[calc(100vw-2rem)] sm:w-80 border border-neutral-950 bg-white shadow-[0_16px_40px_rgba(0,0,0,0.22)]"
                 >
                   <button
                     type="button"
@@ -679,16 +648,6 @@ export default function ProductDetail({
                 )}
               </button>
             </div>
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Ask about this product on WhatsApp"
-              className="flex min-h-[44px] items-center justify-center gap-1.5 border border-[#1d7a3a] px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1d7a3a] transition-colors hover:bg-[#1d7a3a] hover:text-white"
-            >
-              <MessageCircle className="h-4 w-4 shrink-0" />
-              WhatsApp
-            </a>
           </div>
           <p
             aria-live="polite"
