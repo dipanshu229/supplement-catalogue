@@ -231,6 +231,7 @@ export default function Dashboard() {
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const selectedCategory = searchParams.get("category") ?? "";
   const budget = searchParams.get("budget") ?? "";
+  const brand = searchParams.get("brand") ?? "";
   const [chip, setChip] = useState(selectedCategory || "All");
   const [visibleCount, setVisibleCount] = useState(48);
   const [products, setProducts] = useState<Product[] | undefined>(undefined);
@@ -308,6 +309,18 @@ export default function Dashboard() {
     return list;
   }, [allProducts, chip]);
 
+  // Brand filter — brands present in the catalogue, most products first.
+  const brands = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of allProducts) {
+      const b = (p.brand ?? "").trim();
+      if (b) counts.set(b, (counts.get(b) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [allProducts]);
+
   const filteredProducts = useMemo(() => {
     let list = allProducts;
     const term = search.trim().toLowerCase();
@@ -326,6 +339,15 @@ export default function Dashboard() {
         )
       );
     }
+    if (brand) {
+      const wanted = brand.trim().toLowerCase();
+      list = list.filter((product) => {
+        const b = (product.brand ?? "").trim().toLowerCase();
+        // Exact brand match, plus brand-family match (e.g. "Panda"
+        // matches "Panda Supplements", "CBum Raw" matches "CBum").
+        return b === wanted || b.startsWith(wanted) || wanted.startsWith(b);
+      });
+    }
     if (budget) {
       const ranges: Record<string, [number, number]> = {
         "under-1000": [0, 1000],
@@ -343,7 +365,7 @@ export default function Dashboard() {
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allProducts, chip, search, budget]);
+  }, [allProducts, chip, search, budget, brand]);
 
   const selectChip = (next: string) => {
     setChip(next);
@@ -362,6 +384,8 @@ export default function Dashboard() {
   };
   const title = search.trim()
     ? "Search results"
+    : brand
+      ? brand
     : budget && budgetLabels[budget]
       ? budgetLabels[budget]
       : chip === "All"
@@ -371,7 +395,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-white text-neutral-950">
       {selectedProduct && (
-        <ProductDetail product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+        <ProductDetail product={selectedProduct} onClose={() => setSelectedProduct(null)} onSelectProduct={(p) => setSelectedProduct(p as Product)} />
       )}
 
       <div className="mx-auto max-w-[1440px] px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-10">
@@ -438,6 +462,54 @@ export default function Dashboard() {
         )}
 
 
+        {/* Brand filter */}
+        {!search.trim() && brands.length > 0 && (
+          <div className="mt-5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-neutral-500">
+              Shop by brand
+            </p>
+            <div className="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+              <button
+                onClick={() => {
+                  const params = new URLSearchParams(searchParams);
+                  params.delete("brand");
+                  setSearchParams(params, { replace: true });
+                  setVisibleCount(48);
+                }}
+                className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] transition-colors ${
+                  !brand
+                    ? "border-[#c2202f] bg-[#c2202f] text-white"
+                    : "border-neutral-300 bg-white text-neutral-600 hover:border-[#c2202f] hover:text-[#c2202f]"
+                }`}
+              >
+                All brands
+              </button>
+              {brands.map(({ name, count }) => {
+                const active = brand.toLowerCase() === name.toLowerCase();
+                return (
+                  <button
+                    key={name}
+                    onClick={() => {
+                      const params = new URLSearchParams(searchParams);
+                      if (active) params.delete("brand");
+                      else params.set("brand", name);
+                      setSearchParams(params, { replace: true });
+                      setVisibleCount(48);
+                    }}
+                    className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] transition-colors ${
+                      active
+                        ? "border-[#c2202f] bg-[#c2202f] text-white"
+                        : "border-neutral-300 bg-white text-neutral-600 hover:border-[#c2202f] hover:text-[#c2202f]"
+                    }`}
+                  >
+                    {name} <span className="opacity-60">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Budget pills */}
         {!search.trim() && (
           <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
@@ -491,7 +563,7 @@ export default function Dashboard() {
               <Button
                 variant="outline"
                 className="mt-6 rounded-none border-neutral-950 text-neutral-950 hover:bg-neutral-950 hover:text-white"
-                onClick={() => { setSearch(""); const params = new URLSearchParams(searchParams); params.delete("budget"); params.delete("category"); setSearchParams(params, { replace: true }); setChip("All"); }}
+                onClick={() => { setSearch(""); const params = new URLSearchParams(searchParams); params.delete("budget"); params.delete("category"); params.delete("brand"); setSearchParams(params, { replace: true }); setChip("All"); }}
               >
                 Browse all
               </Button>

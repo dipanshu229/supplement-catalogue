@@ -19,6 +19,7 @@ import { supabase } from "@/lib/supabase"; // adjust path to wherever your clien
 import ProductDetail from "@/components/ProductDetail";
 import ProductCard from "@/components/ProductCard";
 import { FreeGiftBanner, OfferPopup } from "@/components/FreeGiftOffer";
+import GoogleReviews from "@/components/GoogleReviews";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -219,7 +220,7 @@ export default function Landing() {
   return (
     <div className="w-full max-w-full bg-black text-white" style={{ overflowX: "hidden" }}>
       {selectedProduct && (
-        <ProductDetail product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+        <ProductDetail product={selectedProduct} onClose={() => setSelectedProduct(null)} onSelectProduct={(p) => setSelectedProduct(p as Product)} />
       )}
 
       {/* ── Hero ── */}
@@ -388,7 +389,7 @@ export default function Landing() {
             {stockedBrands.map((brand) => (
               <button
                 key={brand}
-                onClick={() => navigate(`/catalogue?search=${encodeURIComponent(brand)}`)}
+                onClick={() => navigate(`/catalogue?brand=${encodeURIComponent(brand)}`)}
                 className="font-display flex min-h-[64px] items-center justify-center border border-neutral-200 bg-white px-3 py-4 text-center text-lg font-bold uppercase leading-tight tracking-wide transition-colors hover:border-[#c2202f] hover:text-[#c2202f] sm:text-xl"
               >
                 {brand}
@@ -465,6 +466,8 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      <GoogleReviews />
 
       {/* ── Store story (black) ── */}
       <section className="bg-black">

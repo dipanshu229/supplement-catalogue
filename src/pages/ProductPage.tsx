@@ -184,6 +184,7 @@ export default function ProductPage() {
       <ProductDetail
         product={product}
         onClose={() => navigate("/catalogue")}
+        onSelectProduct={(p) => navigate(productPath(p))}
       />
     </div>
   );
