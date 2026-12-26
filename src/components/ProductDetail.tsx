@@ -207,8 +207,22 @@ export default function ProductDetail({
     },
   ].filter(Boolean) as { label: string; value: string; tone?: string }[];
 
+  // WhatsApp enquiry carries everything the store needs to identify the
+  // exact product without asking back: name, price, the shareable
+  // product-page URL and the product photo link. (wa.me links can only
+  // prefill text, so the photo travels as a link, not an attachment.)
+  const whatsappMessage = [
+    "Hi The Diet Store Jind, please share details for this product:",
+    "",
+    `Product: ${product.name}`,
+    `Price: ${hasPrice ? formatPrice(price) : "Price on request"}`,
+    `Product link: ${productUrl(product)}`,
+    ...(product.imageUrl ? [`Photo: ${product.imageUrl}`] : []),
+    "",
+    "Please confirm availability.",
+  ].join("\n");
   const whatsappHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    `Hi The Diet Store Jind, please share details for this product: ${product.name}${hasPrice ? ` (${formatPrice(price)})` : ""}`,
+    whatsappMessage,
   )}`;
 
   const showCopiedFeedback = () => {
