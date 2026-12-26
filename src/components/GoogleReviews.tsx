@@ -1,7 +1,7 @@
 import { Star, ArrowUpRight } from "lucide-react";
 
 // Real Google Business Profile reviews for THE DIET STORE JIND,
-// taken from Google's review-notification emails (Dec 2026).
+// taken from Google's review-notification emails.
 // Text is shown exactly as Google sent it (long reviews arrive
 // truncated with "…" in the email — nothing has been completed
 // or invented). Update this list from newer Google review emails.
@@ -25,10 +25,10 @@ const reviews = [
     text: "Had a great experience with The Diet Store Jind! I just received my order, and the delivery service…",
   },
   {
-    name: "Wrestler Wakeel",
-    date: "Dec 2026",
+    name: "Nikhil Malhotra",
+    date: "Oct 2026",
     stars: 5,
-    text: "All products are verry good and healthy ❤️❤️",
+    text: "Best supplement store in Jind! Genuine products, premium international brands and excellent...",
   },
   {
     name: "nikhil_goutam_8077",
