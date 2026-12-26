@@ -1,6 +1,7 @@
 
 import "./redirect.js";
 import { AppLayout } from "@/components/AppLayout";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { CartProvider } from "@/context/CartContext";
 import "@vly-ai/integrations";
 import React, { StrictMode, useEffect, lazy, Suspense } from "react";
@@ -118,6 +119,7 @@ function RouteSyncer() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <RootErrorBoundary>
+      <LoadingScreen />
       <BrowserRouter>
         <CartProvider>
           <RouteSyncer />
