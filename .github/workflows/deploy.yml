@@ -31,7 +31,7 @@ jobs:
         run: bun install
 
       - name: Build
-        run: npx vite build
+        run: npx vite build && node scripts/prerender-products.mjs
         env:
           VITE_CONVEX_URL: ${{ secrets.VITE_CONVEX_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
