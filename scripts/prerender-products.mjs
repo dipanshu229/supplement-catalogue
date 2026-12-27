@@ -60,7 +60,7 @@ const jsonLd = (data) =>
   `<script type="application/ld+json" id="product-jsonld">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 
 function setMeta(html, attr, key, value) {
-  const pattern = new RegExp(`(<meta ${attr}="${key}" content=")[^"]*(")`);
+  const pattern = new RegExp(`(<meta ${attr}="${key}"\s+content=")[^"]*(")`);
   if (pattern.test(html)) return html.replace(pattern, `$1${esc(value)}$2`);
   return html.replace("</head>", `    <meta ${attr}="${key}" content="${esc(value)}" />\n  </head>`);
 }
