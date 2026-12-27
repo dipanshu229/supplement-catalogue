@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, type MouseEvent } from "react"; import { Link } from "react-router"; import { productPath } from "../lib/productLink";
 import { Check } from "lucide-react";
 import PriceAndBuy from "@/components/PriceAndBuy";
 
@@ -29,7 +29,7 @@ function ProductCard({
   product: CardProduct;
   onSelect: (product: CardProduct) => void;
 }) {
-  const price = Number(product.price);
+  const href = productPath(product); const openQuickView = (event: MouseEvent) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return; event.preventDefault(); event.stopPropagation(); onSelect(product); }; const price = Number(product.price);
   const mrp = Number(product.mrp);
   const discount =
     product.inStock && price > 0 && mrp > price
@@ -56,7 +56,7 @@ function ProductCard({
         onClick={() => onSelect(product)}
         className="relative aspect-[4/5] cursor-pointer overflow-hidden bg-[#f6f6f4]"
       >
-        {showImage ? (
+        <Link to={href} onClick={openQuickView} aria-label={product.name} className="absolute inset-0 z-10" />{showImage ? (
           <img
             src={product.imageUrl}
             alt={product.name}
@@ -100,7 +100,7 @@ function ProductCard({
           onClick={() => onSelect(product)}
           className="mt-1.5 line-clamp-2 min-h-[2.6em] cursor-pointer text-[15px] font-bold leading-snug hover:text-[#c2202f]"
         >
-          {product.name}
+          <Link to={href} onClick={openQuickView}>{product.name}</Link>
         </h3>
         <p className="mt-1 max-w-full truncate text-xs uppercase tracking-wider text-neutral-500">
           {product.category}
