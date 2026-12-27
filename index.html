@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 
 <head>
   <meta charset="UTF-8" />
@@ -13,9 +13,72 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Diet Store" />
   <meta name="theme-color" content="#c8102e" />
-  <meta name="description" content="100% genuine imported supplements in Jind, Haryana — sealed, traceable and priced honestly." />
+  <meta name="description"
+    content="Shop 650+ genuine supplements at The Diet Store Jind, Haryana — whey protein, isolate, pre-workout, creatine and mass gainers. Sealed, traceable stock." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="The Diet Store Jind" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:title" content="The Diet Store Jind | Genuine Whey Protein & Supplements" />
+  <meta property="og:description"
+    content="Genuine whey protein, isolate, pre-workout, creatine and mass gainers in Jind, Haryana. Sealed, traceable stock from authorised channels." />
+  <meta property="og:url" content="https://thedietstorejind.in/" />
+  <meta property="og:image" content="https://thedietstorejind.in/imagecom.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="The Diet Store Jind | Genuine Whey Protein & Supplements" />
+  <meta name="twitter:description"
+    content="Genuine whey protein, isolate, pre-workout, creatine and mass gainers in Jind, Haryana." />
+  <meta name="twitter:image" content="https://thedietstorejind.in/imagecom.png" />
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      var canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      canonical.href = 'https://thedietstorejind.in' + (path === '/' ? '/' : path.replace(/\/+$/, ''));
+      document.head.appendChild(canonical);
+      var ogUrl = document.querySelector('meta[property="og:url"]');
+      if (ogUrl) ogUrl.setAttribute('content', canonical.href);
+      if (/^\/(admin|account|auth|cart)(\/|$)/.test(path)) {
+        var robots = document.querySelector('meta[name="robots"]');
+        if (robots) robots.setAttribute('content', 'noindex, nofollow');
+      }
+    })();
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Store",
+        "@id": "https://thedietstorejind.in/#store",
+        "name": "The Diet Store Jind",
+        "url": "https://thedietstorejind.in/",
+        "logo": "https://thedietstorejind.in/imagecom.png",
+        "image": "https://thedietstorejind.in/imagecom.png",
+        "description": "Genuine imported supplements in Jind, Haryana, including whey protein, isolate, pre-workout, creatine, BCAA, mass gainers and fat burners.",
+        "telephone": "+91-82951-58184",
+        "email": "info@thedietstore.in",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Near Dalamwala Hotel, Rajwaha Road",
+          "addressLocality": "Jind",
+          "addressRegion": "Haryana",
+          "addressCountry": "IN"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://thedietstorejind.in/#website",
+        "url": "https://thedietstorejind.in/",
+        "name": "The Diet Store Jind",
+        "inLanguage": "en-IN",
+        "publisher": { "@id": "https://thedietstorejind.in/#store" }
+      }
+    ]
+  }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>The Diet Store Jind — Premium Supplements</title>
+  <title>The Diet Store Jind | Genuine Whey Protein & Supplements in Jind</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -36,26 +99,25 @@
       document.title = "Diet Store Admin";
     }
   </script>
-  <script>
-    // SPA redirect decode for GitHub Pages: /?/admin -> /admin
-    (function (l) {
-      if (l.search[1] === "/") {
-        var decoded = l.search.slice(1).split("&").map(function (s) {
-          return s.replace(/~and~/g, "&");
-        }).join("?");
-        window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
-      }
-    })(window.location);
-  </script>
   <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
   <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("/sw.js").catch(function () { /* home-screen app still works without it */ });
+    // Decode SPA redirect (from 404.html) so deep links like /catalogue work on refresh.
+    (function () {
+      var search = window.location.search;
+      if (search && search[1] === '/') {
+        var decoded = search.slice(1).split('&').map(function (s) {
+          return s.replace(/~and~/g, '&');
+        }).join('?');
+        window.history.replaceState(null, '', window.location.pathname.slice(0, -1) + decoded + window.location.hash);
+      }
+    })();
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
       });
     }
   </script>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 
 </html>
