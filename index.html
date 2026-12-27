@@ -22,7 +22,7 @@
   <meta property="og:title" content="The Diet Store Jind | Genuine Whey Protein & Supplements" />
   <meta property="og:description"
     content="Genuine whey protein, isolate, pre-workout, creatine and mass gainers in Jind, Haryana. Sealed, traceable stock from authorised channels." />
-  <meta property="og:url" content="https://thedietstorejind.in/" />
+  <meta property="og:url" content="https://thedietstorejind.in/" /> <link rel="canonical" href="https://thedietstorejind.in/" />
   <meta property="og:image" content="https://thedietstorejind.in/imagecom.png" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="The Diet Store Jind | Genuine Whey Protein & Supplements" />
@@ -32,10 +32,10 @@
   <script>
     (function () {
       var path = window.location.pathname;
-      var canonical = document.createElement('link');
+      var canonical = document.querySelector('link[rel="canonical"]') || document.createElement('link');
       canonical.rel = 'canonical';
       canonical.href = 'https://thedietstorejind.in' + (path === '/' ? '/' : path.replace(/\/+$/, ''));
-      document.head.appendChild(canonical);
+      if (!canonical.parentNode) document.head.appendChild(canonical);
       var ogUrl = document.querySelector('meta[property="og:url"]');
       if (ogUrl) ogUrl.setAttribute('content', canonical.href);
       if (/^\/(admin|account|auth|cart)(\/|$)/.test(path)) {
