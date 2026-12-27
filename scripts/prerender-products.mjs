@@ -109,8 +109,8 @@ function productPage(template, product, related) {
   const details = [
     ["Brand", brand],
     ["Category", text(product.category)],
-    ["Size", text(product.size)],
-    ["Flavour", text(product.flavour)],
+    ["Weight", text(product.size)],
+    ["Servings", text(product.flavour)],
   ].filter(([, value]) => value);
   const relatedLinks = related
     .map((p) => `<li><a href="${productPath(p)}">${esc(text(p.name))}</a> — ${inr(p.price)}</li>`)
@@ -135,7 +135,7 @@ function productPage(template, product, related) {
         name,
         description,
         ...(image ? { image: [image] } : {}),
-        sku: String(product.id),
+        sku: text(product.sku) || String(product.id),
         ...(text(product.category) ? { category: text(product.category) } : {}),
         ...(brand ? { brand: { "@type": "Brand", name: brand } } : {}),
         offers: {
@@ -172,7 +172,7 @@ function productPage(template, product, related) {
   };
 }
 
-async function fetchProducts() {
+const clean = (v) => text(String(v ?? "").replace(/_x000d_/gi, " ")); function normaliseRow(row) { const stockQuantity = Math.max(0, Math.floor(Number(row.stock_quantity ?? 0) || 0)); return { id: String(row.productID ?? ""), name: clean(row.productName), brand: clean(row.brandName), category: clean(row.categoryName), description: row.description ?? row.shortDescription ?? row.longDescription ?? "", price: Number(String(row["100475-The Diet Store-Price"] ?? "").replace(/[^0-9.]/g, "")) || undefined, mrp: Number(String(row["100475-The Diet Store-MRP"] ?? "").replace(/[^0-9.]/g, "")) || undefined, stock: row.in_stock === true && stockQuantity > 0 ? stockQuantity : 0, image_url: row.all_images_url?.match(/https?:\/\/[^\s,;|"'\[\]]+/)?.[0], size: row.weight, flavour: row.servings, sku: row.sku }; } async function fetchProducts() {
   const env = loadEnv();
   const url = env.VITE_SUPABASE_URL;
   const key = env.VITE_SUPABASE_ANON_KEY;
@@ -181,12 +181,12 @@ async function fetchProducts() {
   const products = [];
   for (let offset = 0; ; offset += 1000) {
     const res = await fetch(
-      `${url}/rest/v1/keep_products?select=${fields}&order=name.asc&limit=1000&offset=${offset}`,
+      `${url}/rest/v1/keep_products?select=${fields}&order=productName.asc&limit=1000&offset=${offset}`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` } },
     );
     if (!res.ok) throw new Error(`Supabase fetch failed: ${res.status} ${await res.text()}`);
     const page = await res.json();
-    products.push(...page);
+    products.push(...page.map(normaliseRow));
     if (page.length < 1000) return products;
   }
 }
