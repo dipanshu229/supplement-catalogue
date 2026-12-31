@@ -19,8 +19,6 @@ import PaymentWhatsAppFallback, {
   type PaymentIssueReason,
 } from "../components/PaymentWhatsAppFallback";
 import type { CustomerDetails } from "../components/CheckoutForm";
-import { FreeGiftProgress } from "../components/FreeGiftOffer";
-import { FREE_GIFT_IMAGE, FREE_GIFT_MRP, FREE_GIFT_NAME, isFreeGiftEligible } from "../lib/offer";
 
 const FUNCTIONS_URL =
   "https://dkzwzmfdialcmurnagfs.supabase.co/functions/v1";
@@ -119,7 +117,6 @@ const [couponsError, setCouponsError] = useState("");
   } | null>(null);
 
   const total = Math.max(0, subtotal - discount);
-  const freeGift = isFreeGiftEligible(total);
 
   const formatPrice = (amount: number) =>
     `₹${amount.toLocaleString("en-IN", {
@@ -336,7 +333,6 @@ const [couponsError, setCouponsError] = useState("");
         total,
         discount,
         couponCode: appliedCoupon || undefined,
-        freeGift,
         customerName: customer.name,
         customerPhone: customer.phone,
         deliveryLabel: `${customer.address1}${
@@ -664,19 +660,6 @@ const [couponsError, setCouponsError] = useState("");
                 );
               })}
 
-              {freeGift && (
-                <div className="flex items-center gap-4 rounded-xl border border-white/10 bg-[#111] p-4">
-                  <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
-                    <img src={FREE_GIFT_IMAGE} alt={FREE_GIFT_NAME} className="h-full w-full object-contain" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="eyebrow !text-[10px]">Free gift unlocked</p>
-                    <h3 className="mt-1 font-semibold">{FREE_GIFT_NAME}</h3>
-                    <p className="mt-1 text-sm text-gray-400">27 servings · Worth ₹{FREE_GIFT_MRP.toLocaleString("en-IN")} · Added automatically</p>
-                  </div>
-                  <div className="font-display text-right text-2xl font-extrabold uppercase text-[#e04455]">Free</div>
-                </div>
-              )}
 
               {stockMessage && (
                 <p className="rounded-lg bg-red-950/40 p-3 text-sm text-red-400">
@@ -690,7 +673,6 @@ const [couponsError, setCouponsError] = useState("");
                 Order Summary
               </h2>
 
-              <FreeGiftProgress payableAmount={total} />
 
               <div className="mb-5">
                 <label className="mb-2 block text-sm font-medium text-gray-300">
@@ -887,12 +869,6 @@ const [couponsError, setCouponsError] = useState("");
                   </div>
                 )}
 
-                {freeGift && (
-                  <div className="flex justify-between text-green-400">
-                    <span>Free Gift — {FREE_GIFT_NAME}</span>
-                    <span>FREE</span>
-                  </div>
-                )}
 
                 <div className="flex justify-between border-t border-white/10 pt-4 text-lg font-bold">
                   <span>Total</span>
@@ -943,7 +919,6 @@ const [couponsError, setCouponsError] = useState("");
           discount={discount}
           total={total}
           couponCode={appliedCoupon}
-          freeGift={freeGift}
           onSubmit={handleCheckout}
           onClose={() => {
             setShowCheckout(false);
