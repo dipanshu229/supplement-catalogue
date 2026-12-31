@@ -21,7 +21,6 @@ export type PaymentIssue = {
   total: number;
   discount?: number;
   couponCode?: string;
-  freeGift?: boolean;
   customerName?: string;
   customerPhone?: string;
   deliveryLabel?: string;
@@ -74,10 +73,6 @@ function buildWhatsAppMessage(issue: PaymentIssue): string {
     lines.push(
       `Coupon (${issue.couponCode}): -${formatPrice(issue.discount)}`
     );
-  }
-
-  if (issue.freeGift) {
-    lines.push("FREE TruNativ Everyday Protein 400g (free gift offer)");
   }
 
   lines.push(`Total: ${formatPrice(issue.total)}`);
@@ -178,14 +173,6 @@ export default function PaymentWhatsAppFallback({
               <span>-{formatPrice(issue.discount)}</span>
             </div>
           ) : null}
-          {issue.freeGift && (
-            <div className="flex justify-between gap-3">
-              <span className="text-[#ccc]">
-                FREE TruNativ Everyday Protein 400g
-              </span>
-              <span className="shrink-0 font-bold text-[#e04455]">FREE</span>
-            </div>
-          )}
           <div className="flex justify-between border-t border-[#2b2a27] pt-2 font-semibold">
             <span>Total</span>
             <span>{formatPrice(issue.total)}</span>
