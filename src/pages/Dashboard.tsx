@@ -363,7 +363,13 @@ export default function Dashboard() {
         });
       }
     }
-    return list;
+    // Out-of-stock products always sit below in-stock ones, in every
+    // view (all, category, brand, budget and search). The sort is
+    // stable, so the existing alphabetical order is kept inside each
+    // group. Copy first: `list` can be allProducts itself.
+    return [...list].sort(
+      (a, b) => Number(b.inStock) - Number(a.inStock),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allProducts, chip, search, budget, brand]);
 
