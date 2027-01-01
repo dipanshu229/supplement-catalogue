@@ -43,6 +43,7 @@ type SuggestionProduct = {
   brand: string;
   category: string;
   imageUrl?: string;
+  inStock: boolean;
 };
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -66,7 +67,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     if (!searchOpen || allProducts !== undefined) return;
     supabase
       .from("keep_products")
-      .select("productID, productName, brandName, categoryName, all_images_url")
+      .select("productID, productName, brandName, categoryName, all_images_url, in_stock, stock_quantity")
       .then(({ data, error }) => {
         if (error) {
           console.error("Failed to fetch products:", error.message);
@@ -83,6 +84,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             imageUrl: row.all_images_url?.match(
               /https?:\/\/[^\s,|;"'[\]]+/,
             )?.[0],
+            // Same availability rule as the catalogue: flag + quantity.
+            inStock:
+              row.in_stock === true &&
+              Math.floor(Number(row.stock_quantity ?? 0) || 0) > 0,
           })),
         );
       });
@@ -157,6 +162,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         p.category.toLowerCase().includes(q)
       );
     })
+    // In-stock suggestions first; out-of-stock ones below them.
+    .sort((a, b) => Number(b.inStock) - Number(a.inStock))
     .slice(0, 6);
 
   const handleSearch = (e: React.FormEvent) => {

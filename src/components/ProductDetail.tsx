@@ -323,8 +323,12 @@ export default function ProductDetail({
           byLabel.set(labelKey, { product: item, label: key.label, sizeOnly: key.sizeOnly });
         }
       }
-      const list = [...byLabel.values()].sort((a, b) =>
-        a.label.localeCompare(b.label),
+      // In-stock flavours first, sold-out flavours below them;
+      // alphabetical inside each group.
+      const list = [...byLabel.values()].sort(
+        (a, b) =>
+          Number(b.product.inStock) - Number(a.product.inStock) ||
+          a.label.localeCompare(b.label, undefined, { numeric: true }),
       );
       if (!cancelled) setFlavours(list.length > 1 ? list : []);
     })().catch(() => { if (!cancelled) setFlavours([]); });
