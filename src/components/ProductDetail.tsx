@@ -64,6 +64,89 @@ const formatPrice = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
+// Flavour grouping: catalogue rows are named "Brand Product - Flavour",
+// with size sometimes inside the flavour part ("- Cinnabon (5 lbs)",
+// "- S'Mores 1kg") and single bars marked "(Single Piece)". Size
+// annotation is inconsistent — one flavour may carry "(72 Servings)"
+// while its siblings carry nothing — so servings never split a group,
+// a missing size joins the product's only size, and near-equal weights
+// (235 g vs 242 g flavour variants, 5 lb vs 2.27 kg) cluster together.
+// Real size variants (2 lb vs 5 lb) and single vs box never mix. When
+// the part after the dash is only a size ("- 240 g", "- 60 Servings")
+// the chips become a size selector instead.
+type FlavourKey = {
+  base: string;
+  label: string;
+  size: string;
+  single: boolean;
+  sizeOnly: boolean;
+};
+
+function flavourKey(name: string): FlavourKey | null {
+  const clean = name.replace(/\s+/g, " ").trim();
+  const dash = clean.indexOf(" - ");
+  if (dash <= 0) return null;
+  const base = clean.slice(0, dash).trim();
+  let rest = clean.slice(dash + 3).trim();
+  if (!base || !rest) return null;
+
+  let single = false;
+  if (/\(single piece\)/i.test(rest)) {
+    single = true;
+    rest = rest.replace(/\s*\(single piece\)/i, "").trim();
+  }
+
+  // Pull a size token out of the flavour part, e.g. "(5 lbs)",
+  // "(Box, 2 lbs)", "(120 Softgels)", "(Box of 12)", trailing "1kg".
+  let size = "";
+  const boxOf = rest.match(/\(box of (\d+)\)$/i);
+  const paren = rest.match(
+    /\((?:box,\s*)?(\d+(?:\.\d+)?)\s*(kg|g|gm|lbs?|oz|ml|bars?|capsules?|caps?|softgels?|tablets?|sticks?|sachets?|count|pcs?)\)$/i,
+  );
+  const trailing = rest.match(
+    /\s(\d+(?:\.\d+)?)\s*(kg|g|gm|lbs?|oz|ml|softgels?|tablets?|capsules?)$/i,
+  );
+  const sizeMatch = boxOf ?? paren ?? trailing;
+  if (sizeMatch) {
+    const unit = boxOf
+      ? "box"
+      : sizeMatch[2]
+          .toLowerCase()
+          .replace(/^lbs$/, "lb")
+          .replace(/^gm$/, "g")
+          .replace(/s$/, "");
+    size = `${sizeMatch[1]}${unit}`;
+    rest = rest.slice(0, sizeMatch.index).trim();
+  }
+
+  // Servings annotation is descriptive, not a variant discriminator —
+  // strip it from the label without splitting the group.
+  let servings = "";
+  const servingsMatch = rest.match(
+    /(?:\((\d+)\s*servings?\)|(\d+)\s*servings?)$/i,
+  );
+  if (servingsMatch) {
+    servings = `${servingsMatch[1] ?? servingsMatch[2]}serving`;
+    rest = rest.slice(0, servingsMatch.index).trim();
+  }
+
+  if (!rest) {
+    // Nothing but a size after the dash — size selector chip.
+    const label = size || servings;
+    if (!label) return null;
+    return { base, label: label.replace(/(\d)([a-z])/i, "$1 $2"), size: label, single, sizeOnly: true };
+  }
+  return { base, label: rest, size, single, sizeOnly: false };
+}
+
+// Weight sizes in grams for near-equal clustering; null for counts.
+function sizeGrams(size: string): number | null {
+  const m = size.match(/^(\d+(?:\.\d+)?)(kg|g|lb|oz|ml)$/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === "kg" ? n * 1000 : m[2] === "lb" ? n * 453.6 : m[2] === "oz" ? n * 28.35 : n;
+}
+
 export default function ProductDetail({
   product,
   onClose,
@@ -84,6 +167,10 @@ export default function ProductDetail({
     () => descriptionsCache?.[String(product.id)] ?? null,
   );
   const [related, setRelated] = useState<Product[]>([]);
+  const [flavours, setFlavours] = useState<
+    { product: Product; label: string; sizeOnly: boolean }[]
+  >([]);
+  const flavoursBaseRef = useRef<string | null>(null);
 
   // "You may also like" — same brand first, then same category,
   // in-stock only, never the product itself.
@@ -142,6 +229,107 @@ export default function ProductDetail({
     })().catch(() => { if (!cancelled) setRelated([]); });
     return () => { cancelled = true; };
   }, [product.id, product.brand, product.category]);
+
+  // "Select flavour" — every flavour of this exact product (same base
+  // name, size and single/box), so the customer switches flavour here
+  // instead of going back to the catalogue. Sold-out flavours stay
+  // visible, marked sold out. Duplicate rows for one flavour collapse
+  // to a single chip, preferring an in-stock row.
+  useEffect(() => {
+    let cancelled = false;
+    setImageFailed(false);
+    const mine = flavourKey(product.name);
+    // Keep the chips mounted when switching flavour within the same
+    // product (no flicker, keyboard focus stays on the chip); clear
+    // them only when moving to a different product.
+    if (!mine || flavoursBaseRef.current !== mine.base.toLowerCase()) {
+      setFlavours([]);
+      flavoursBaseRef.current = mine ? mine.base.toLowerCase() : null;
+    }
+    if (!mine) return;
+    (async () => {
+      const cols =
+        'productID,productName,categoryName,brandName,shortDescription,longDescription,all_images_url,in_stock,stock_quantity,sku,featured,"100475-The Diet Store-Price","100475-The Diet Store-MRP",weight,servings,expiry_date';
+      const basePattern = mine.base.replace(/[%_\\]/g, "\\$&");
+      const { data } = await supabase
+        .from("keep_products")
+        .select(cols)
+        .ilike("productName", `${basePattern} - %`)
+        .limit(60);
+      if (cancelled || !data) return;
+      const clean = (v: unknown) =>
+        String(v ?? "").replace(/_x000d_/gi, " ").replace(/\s+/g, " ").trim();
+      // Candidates: same base, same single/box, same flavour-vs-size kind.
+      const candidates = (data as unknown as Record<string, unknown>[])
+        .map((row) => ({ row, name: clean(row.productName), key: flavourKey(clean(row.productName)) }))
+        .filter(
+          (c): c is { row: Record<string, unknown>; name: string; key: FlavourKey } =>
+            !!c.key &&
+            c.key.base.toLowerCase() === mine.base.toLowerCase() &&
+            c.key.single === mine.single &&
+            c.key.sizeOnly === mine.sizeOnly,
+        );
+      // Size acceptance: size-selector chips show every size. Flavour
+      // chips accept a missing size when the product has only one real
+      // size, and near-equal weights cluster (235 g / 242 g, 5 lb /
+      // 2.27 kg); genuinely different sizes stay separate.
+      const distinctSizes = [...new Set(candidates.map((c) => c.key.size).filter(Boolean))];
+      const mineGrams = sizeGrams(mine.size);
+      const sizeAccepted = (size: string) => {
+        if (mine.sizeOnly) return true;
+        if (!size || !mine.size) return distinctSizes.length <= 1;
+        if (size === mine.size) return true;
+        const grams = sizeGrams(size);
+        return (
+          grams !== null &&
+          mineGrams !== null &&
+          Math.abs(grams - mineGrams) / Math.max(grams, mineGrams) <= 0.1
+        );
+      };
+      const byLabel = new Map<
+        string,
+        { product: Product; label: string; sizeOnly: boolean }
+      >();
+      for (const { row, name, key } of candidates) {
+        if (!sizeAccepted(key.size)) continue;
+        const stockQuantity = Math.max(0, Math.floor(Number(row.stock_quantity ?? 0) || 0));
+        const item: Product = {
+          id: String(row.productID),
+          name,
+          brand: clean(row.brandName) || product.brand,
+          category: clean(row.categoryName) || product.category,
+          description: clean(row.shortDescription),
+          shortDescription: clean(row.shortDescription),
+          longDescription: clean(row.longDescription),
+          sku: clean(row.sku),
+          inStock: row.in_stock === true && stockQuantity > 0,
+          stockQuantity,
+          imageUrl: String(row.all_images_url ?? "").match(/https?:\/\/[^\s,|;"'[\]]+/)?.[0],
+          tags: [],
+          featured: Boolean(row.featured),
+          price: (row["100475-The Diet Store-Price"] as string) ?? undefined,
+          mrp: (row["100475-The Diet Store-MRP"] as string) ?? undefined,
+          weight: (row.weight as string) ?? undefined,
+          servings: (row.servings as string) ?? undefined,
+          expiryDate: (row.expiry_date as string) ?? null,
+        };
+        const labelKey = key.label.toLowerCase();
+        const existing = byLabel.get(labelKey);
+        if (
+          !existing ||
+          item.id === String(product.id) ||
+          (item.inStock && !existing.product.inStock && existing.product.id !== String(product.id))
+        ) {
+          byLabel.set(labelKey, { product: item, label: key.label, sizeOnly: key.sizeOnly });
+        }
+      }
+      const list = [...byLabel.values()].sort((a, b) =>
+        a.label.localeCompare(b.label),
+      );
+      if (!cancelled) setFlavours(list.length > 1 ? list : []);
+    })().catch(() => { if (!cancelled) setFlavours([]); });
+    return () => { cancelled = true; };
+  }, [product.id, product.name, product.brand, product.category]);
 
   useEffect(() => {
     let cancelled = false;
@@ -444,6 +632,55 @@ export default function ProductDetail({
               <p className="mt-1 text-xs text-neutral-500">
                 MRP inclusive of all taxes. GST bill included.
               </p>
+
+              {/* Select flavour — switch flavour without going back */}
+              {flavours.length > 1 && (
+                <div className="mt-5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-500">
+                    {flavours[0]?.sizeOnly ? "Select size" : "Select flavour"}
+                    <span className="ml-2 normal-case tracking-normal text-neutral-950">
+                      {flavours.find((f) => f.product.id === String(product.id))?.label}
+                    </span>
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {flavours.map(({ product: flavour, label }) => {
+                      const selected = flavour.id === String(product.id);
+                      return (
+                        <button
+                          key={flavour.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            if (selected || !onSelectProduct) return;
+                            onSelectProduct(flavour);
+                            document
+                              .querySelector('[role="dialog"] .overflow-y-auto')
+                              ?.scrollTo({ top: 0 });
+                          }}
+                          className={`min-h-[44px] cursor-pointer border px-3.5 py-2 text-left text-[12px] font-bold uppercase tracking-[0.06em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2202f] focus-visible:ring-offset-2 ${
+                            selected
+                              ? "border-neutral-950 bg-neutral-950 text-white shadow-[inset_0_-3px_0_#c2202f]"
+                              : flavour.inStock
+                                ? "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-950"
+                                : "border-neutral-200 bg-[#fafafa] text-neutral-500 hover:border-neutral-400"
+                          }`}
+                        >
+                          {label}
+                          {!flavour.inStock && (
+                            <span
+                              className={`ml-2 text-[9px] font-bold uppercase tracking-[0.12em] ${
+                                selected ? "text-white/60" : "text-[#c2202f]"
+                              }`}
+                            >
+                              Sold out
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {shortText && (
                 <p className="mt-4 text-[15px] leading-relaxed text-neutral-700">
